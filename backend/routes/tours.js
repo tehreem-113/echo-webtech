@@ -191,3 +191,65 @@ router.post('/:tourId/concerts/:concertId/book', async (req, res) => {
 });
 
 module.exports = router;
+
+// ─────────────────────────────────────────────
+// POST /api/tours
+// Creates a new tour document
+// ─────────────────────────────────────────────
+router.post('/', async (req, res) => {
+  try {
+    let { title, year, artist, status, concerts } = req.body;
+
+    // Gracefully unwrap if someone pastes ObjectId('...') from Compass/Studio
+    if (typeof artist === 'string') {
+      const match = artist.match(/^ObjectId\(['"]?([a-fA-F0-9]{24})['"]?\)$/);
+      if (match) artist = match[1];
+    }
+
+    if (!title || !artist) {
+      return res.status(400).json({
+        success: false,
+        message: 'title and artist are required.'
+      });
+    }
+
+    if (!mongoose.Types.ObjectId.isValid(artist)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid artist ObjectId format.'
+      });
+    }
+
+    const artistExists = await Artist.findById(artist);
+    if (!artistExists) {
+      return res.status(404).json({
+        success: false,
+        message: 'Artist not found.'
+      });
+    }
+
+    const tour = await Tour.create({
+      title: title.trim(),
+      year: year ? Number(year) : new Date().getFullYear(),
+      artist,
+      status: status || 'Upcoming',
+      concerts: Array.isArray(concerts) ? concerts : []
+    });
+
+    const populated = await Tour.findById(tour._id)
+      .populate('artist', 'name type agency members description')
+      .populate('concerts.venue', 'name city country capacity location');
+
+    return res.status(201).json({
+      success: true,
+      message: 'Tour created successfully!',
+      data: populated
+    });
+  } catch (error) {
+    console.error('POST /api/tours error:', error);
+    if (error.name === 'ValidationError') {
+      return res.status(400).json({ success: false, message: error.message });
+    }
+    return res.status(500).json({ success: false, message: 'Server error creating tour.' });
+  }
+});
