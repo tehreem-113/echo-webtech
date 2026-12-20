@@ -1,5 +1,8 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import axios from "axios";
+import ReviewsPanel from './components/ReviewsPanel';
+import AdminCatalogPanel from './components/AdminCatalogPanel';
+import AiConciergeDrawer from './components/AiConciergeDrawer';
 import {
   Sparkles, Ticket, Mic2, BarChart3, Settings, ShieldCheck, User,
   Globe, Users, TrendingUp, ChevronDown, ChevronUp, X, CheckCircle,
@@ -403,22 +406,23 @@ const TicketOfficeTab = ({ tours, toursLoading, userRole, showToast, setBookingM
 
 // ─── TAB 3: ARTIST HUB ───────────────────────────────────────────────────────
 
-const ArtistHubTab = ({ tours, toursLoading }) => {
+const ArtistHubTab = ({ tours, artists = [], toursLoading }) => {
   const [openArtist, setOpenArtist] = useState(null);
   const [openTour, setOpenTour] = useState(null);
 
   const artistMap = useMemo(() => {
     const map = {};
+    artists.forEach((a) => {
+      if (a?._id) map[a._id] = { artist: a, tours: [] };
+    });
     tours.forEach((tour) => {
       const a = tour.artist;
       if (!a) return;
-      const id = a._id;
-      if (!map[id]) map[id] = { artist: a, tours: [] };
-      map[id].tours.push(tour);
+      if (!map[a._id]) map[a._id] = { artist: a, tours: [] };
+      map[a._id].tours.push(tour);
     });
     return Object.values(map);
-  }, [tours]);
-
+  }, [tours, artists]);
   return (
     <div className="px-6 py-10 max-w-4xl mx-auto">
       <div className="mb-8">
@@ -545,6 +549,18 @@ const ArtistHubTab = ({ tours, toursLoading }) => {
                         ))}
                       </div>
                     </div>
+                    {/* Fan Reviews & AI Pulse */}
+{artistTours.length > 0 && (
+  <div className="pt-4 border-t border-white/5">
+    <p className="text-white/40 text-xs uppercase tracking-widest font-semibold mb-3">
+      Fan Reviews & Ratings
+    </p>
+    <ReviewsPanel
+      tourId={artistTours[0]._id}
+      artistId={artist._id}
+    />
+  </div>
+)}
                   </div>
                 </div>
               </div>
@@ -745,7 +761,7 @@ const ManagerInsightsTab = ({ userRole, setUserRole, showToast }) => {
 
 // ─── TAB 5: CONTROL PANEL ────────────────────────────────────────────────────
 
-const ControlPanelTab = ({ userRole, setUserRole, showToast, tours, fetchTours }) => {
+const ControlPanelTab = ({ userRole, setUserRole, showToast, tours, fetchTours, fetchArtists }) => {
   const axiosConfig = useMemo(() => ({ headers: { "x-user-role": userRole } }), [userRole]);
 
   // Add Tour form state
@@ -859,7 +875,14 @@ const ControlPanelTab = ({ userRole, setUserRole, showToast, tours, fetchTours }
           {formLoading ? <><Loader2 size={15} className="animate-spin" /> Creating...</> : <><Plus size={15} /> Create Tour</>}
         </button>
       </div>
-
+      <div className="mb-8">
+  <AdminCatalogPanel
+    onChanged={() => {
+      fetchTours();
+      fetchArtists?.();
+    }}
+  />
+</div>
       {/* Manage Existing Tours */}
       <div className="bg-white/4 border border-white/10 rounded-3xl p-8">
         <div className="flex items-center gap-3 mb-6">
@@ -994,6 +1017,23 @@ export default function App() {
   }, [axiosConfig, showToast]);
 
   useEffect(() => { fetchTours(); }, [fetchTours]);
+  const [artists, setArtists] = useState([]);
+
+const fetchArtists = useCallback(async () => {
+  try {
+    const res = await axios.get(`${BASE_URL}/api/admin/artists`, {
+      headers: { "x-user-role": "manager" },
+    });
+    setArtists(res.data || []);
+  } catch {
+    setArtists([]);
+  }
+}, []);
+
+useEffect(() => {
+  fetchTours();
+  fetchArtists();
+}, [fetchTours, fetchArtists]);
 
   const TABS = [
     { id: "home",     label: "Home",             icon: Sparkles  },
@@ -1109,7 +1149,7 @@ export default function App() {
             />
           )}
           {activeTab === "artists" && (
-            <ArtistHubTab tours={tours} toursLoading={toursLoading} />
+            <ArtistHubTab tours={tours} artists={artists} toursLoading={toursLoading} />
           )}
           {activeTab === "insights" && (
             <ManagerInsightsTab
@@ -1125,6 +1165,7 @@ export default function App() {
               showToast={showToast}
               tours={tours}
               fetchTours={fetchTours}
+              fetchArtists={fetchArtists}
             />
           )}
         </main>
@@ -1139,6 +1180,11 @@ export default function App() {
             onSuccess={fetchTours}
           />
         )}
+        {/* ── SITE-WIDE AI CONCIERGE ── */}
+        <AiConciergeDrawer
+          routeContext={activeTab}
+          role={userRole === "manager" ? "admin" : "fan"}
+        />
 
         {/* ── TOASTS ── */}
         <ToastContainer toasts={toasts} dismiss={dismissToast} />

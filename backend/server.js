@@ -11,6 +11,10 @@ const adminRoutes = require('./routes/admin');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+const rateLimit = require('express-rate-limit');
+const aiLimiter = rateLimit({ windowMs: 60 * 1000, max: 20 });
+
+
 
 // ─────────────────────────────────────────────
 // MIDDLEWARE STACK
@@ -27,6 +31,7 @@ app.use(cors({
 
 // Parse incoming JSON request bodies
 app.use(express.json());
+
 
 // ─────────────────────────────────────────────
 // DATABASE CONNECTION
@@ -52,6 +57,8 @@ mongoose.connection.on('reconnected', () => {
 // ─────────────────────────────────────────────
 app.use('/api/tours', tourRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/reviews', require('./routes/reviews'));
+app.use('/api/ai', aiLimiter, require('./routes/ai'));
 
 // ─────────────────────────────────────────────
 // HEALTH CHECK ROUTE

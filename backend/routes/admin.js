@@ -4,7 +4,8 @@ const router = express.Router();
 const Tour = require('../models/Tour');
 const Ticket = require('../models/Ticket');
 const Artist = require('../models/Artist');
-const Venue = require('../models/Venue');   
+const Venue = require('../models/Venue');  
+const MerchItem = require('../models/MerchItem'); 
 
 // ─────────────────────────────────────────────
 // MIDDLEWARE — Role-Based Access Control Gatekeeper
@@ -265,6 +266,52 @@ router.delete('/tickets/:ticketId', async (req, res) => {
   } finally {
     session.endSession();
   }
+});
+
+// TOURS
+router.patch('/tours/:id', async (req, res) => {
+  try {
+    const updated = await Tour.findByIdAndUpdate(req.params.id, req.body, { new: true, runValidators: true });
+    if (!updated) return res.status(404).json({ error: 'Tour not found' });
+    res.json(updated);
+  } catch (err) { res.status(400).json({ error: err.message }); }
+});
+
+router.delete('/tours/:id', async (req, res) => {
+  try {
+    const deleted = await Tour.findByIdAndDelete(req.params.id);
+    if (!deleted) return res.status(404).json({ error: 'Tour not found' });
+    res.json({ deleted: true });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// ARTISTS
+router.get('/artists', async (req, res) => res.json(await Artist.find().sort({ name: 1 })));
+router.post('/artists', async (req, res) => {
+  try { res.status(201).json(await Artist.create(req.body)); }
+  catch (err) { res.status(400).json({ error: err.message }); }
+});
+router.delete('/artists/:id', async (req, res) => {
+  try { await Artist.findByIdAndDelete(req.params.id); res.json({ deleted: true }); }
+  catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// MERCHANDISE
+router.get('/merch', async (req, res) => res.json(await MerchItem.find().populate('artist tour', 'name title')));
+router.post('/merch', async (req, res) => {
+  try { res.status(201).json(await MerchItem.create(req.body)); }
+  catch (err) { res.status(400).json({ error: err.message }); }
+});
+router.patch('/merch/:id', async (req, res) => {
+  try {
+    const updated = await MerchItem.findByIdAndUpdate(req.params.id, req.body, { new: true, runValidators: true });
+    if (!updated) return res.status(404).json({ error: 'Merch item not found' });
+    res.json(updated);
+  } catch (err) { res.status(400).json({ error: err.message }); }
+});
+router.delete('/merch/:id', async (req, res) => {
+  try { await MerchItem.findByIdAndDelete(req.params.id); res.json({ deleted: true }); }
+  catch (err) { res.status(500).json({ error: err.message }); }
 });
 
 module.exports = router;
