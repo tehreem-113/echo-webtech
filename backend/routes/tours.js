@@ -17,7 +17,7 @@ const MAX_QTY = 6;
 router.get('/', async (req, res) => {
   try {
     const tours = await Tour.find()
-      .populate('artist', 'name type agency members description')
+      .populate('artist', 'name type agency debutYear members description')
       .populate('concerts.venue', 'name city country capacity location');
 
     res.status(200).json({ success: true, count: tours.length, data: tours });
@@ -33,7 +33,7 @@ router.get('/', async (req, res) => {
 router.get('/:tourId/concerts/:concertId', async (req, res) => {
   try {
     const tour = await Tour.findById(req.params.tourId)
-      .populate('artist', 'name')
+      .populate('artist', 'name type agency debutYear members description')
       .populate('concerts.venue', 'name city country');
 
     if (!tour) {
