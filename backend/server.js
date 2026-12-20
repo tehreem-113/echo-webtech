@@ -9,6 +9,8 @@ require('dotenv').config();
 const tourRoutes = require('./routes/tours');
 const adminRoutes = require('./routes/admin');
 const artistRoutes = require('./routes/artists');
+const authRoutes = require('./routes/auth');
+
 const app = express();
 const PORT = process.env.PORT || 5000;
 
@@ -22,7 +24,7 @@ const PORT = process.env.PORT || 5000;
 app.use(cors({
   origin: ['http://localhost:3000', 'http://127.0.0.1:3000'],
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
-  allowedHeaders: ['Content-Type', 'x-user-role']  // x-user-role must be explicitly allowed
+    allowedHeaders: ['Content-Type', 'Authorization'] // x-user-role must be explicitly allowed
 }));
 
 // Parse incoming JSON request bodies
@@ -53,6 +55,8 @@ mongoose.connection.on('reconnected', () => {
 app.use('/api/tours', tourRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/artists', artistRoutes);
+app.use('/api/auth', authRoutes);
+
 // ─────────────────────────────────────────────
 // HEALTH CHECK ROUTE
 // Hit GET /api/health to confirm the server is
