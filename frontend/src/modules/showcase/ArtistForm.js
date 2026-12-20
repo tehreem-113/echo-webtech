@@ -31,7 +31,7 @@ function validate(form, members) {
 }
 
 // Manager-only form that creates an artist via POST /api/artists.
-export default function ArtistForm({ userRole, showToast, onCreated }) {
+export default function ArtistForm({ userRole, token, showToast, onCreated }) {
   const [form, setForm] = useState(EMPTY);
   const [members, setMembers] = useState([]);
   const [memberInput, setMemberInput] = useState("");
@@ -93,7 +93,7 @@ export default function ArtistForm({ userRole, showToast, onCreated }) {
       };
       if (form.debutYear !== "") payload.debutYear = Number(form.debutYear);
 
-      const res = await axios.post(`${API_BASE}/api/artists`, payload, { headers: { "x-user-role": userRole } });
+      const res = await axios.post(`${API_BASE}/api/artists`, payload, { headers: { Authorization: `Bearer ${token}` } });
       showToast(`Artist "${payload.name}" created!`, "success");
       setForm(EMPTY);
       setMembers([]);

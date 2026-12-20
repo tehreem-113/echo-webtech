@@ -5,28 +5,7 @@ const router = express.Router();
 const Artist = require('../models/Artist');
 const Tour = require('../models/Tour');
 
-// ─────────────────────────────────────────────
-// Local manager gate (same contract as routes/admin.js).
-// Applied ONLY to write routes so that GET stays public.
-// TODO: replace with the shared authenticate/requireRole middleware once
-// Tehreem's auth module lands. The role must then come from a verified token.
-// ─────────────────────────────────────────────
-const requireManager = (req, res, next) => {
-  const role = req.headers['x-user-role'];
-  if (!role) {
-    return res.status(401).json({
-      success: false,
-      message: 'Unauthorized: No role header provided. Please log in.'
-    });
-  }
-  if (role !== 'manager') {
-    return res.status(403).json({
-      success: false,
-      message: `Forbidden: This endpoint requires manager privileges. Received role: '${role}'.`
-    });
-  }
-  next();
-};
+const { requireAuth, requireManager } = require('../middleware/auth');
 
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -103,7 +82,7 @@ router.get('/:id', async (req, res) => {
 // POST /api/artists   (manager only)
 // Body: { name, type, agency, debutYear?, members?, description? }
 // ─────────────────────────────────────────────
-router.post('/', requireManager, async (req, res) => {
+router.post('/', requireAuth, requireManager, async (req, res) => {
   try {
     const body = req.body || {};
     const errors = [];

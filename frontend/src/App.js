@@ -2,13 +2,9 @@ import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import axios from "axios";
 import {
   Sparkles, Ticket, Mic2, BarChart3, Settings, ShieldCheck, User,
-  Globe, Users, TrendingUp, ChevronDown, X, CheckCircle,
+  Globe, Users, TrendingUp, X, CheckCircle,
   XCircle, LockKeyhole, Loader2, RefreshCw, Trash2, PenLine, Plus,
-<<<<<<< HEAD
-  MapPin, Calendar, DollarSign, AlertTriangle, Star
-=======
-  MapPin, Calendar, Music, DollarSign, AlertTriangle, Star, LogOut
->>>>>>> main
+  MapPin, Calendar, DollarSign, AlertTriangle, Star, LogOut
 } from "lucide-react";
 import ArtistHubTab from "./modules/showcase/ArtistHub";
 import ArtistForm from "./modules/showcase/ArtistForm";
@@ -338,13 +334,8 @@ const HomeTab = ({ tours, toursLoading, setActiveTab, userRole }) => {
 
 // ─── TAB 2: TICKET OFFICE ────────────────────────────────────────────────────
 
-<<<<<<< HEAD
-const TicketOfficeTab = ({ tours, toursLoading, userRole, showToast, setBookingModal, initialSearch = "" }) => {
+const TicketOfficeTab = ({ tours, toursLoading, showToast, setBookingModal, initialSearch = "" }) => {
   const [search, setSearch] = useState(initialSearch);
-=======
-const TicketOfficeTab = ({ tours, toursLoading,showToast, setBookingModal }) => {
-  const [search, setSearch] = useState("");
->>>>>>> main
 
   const filtered = useMemo(() =>
     tours.filter((t) =>
@@ -453,208 +444,8 @@ const TicketOfficeTab = ({ tours, toursLoading,showToast, setBookingModal }) => 
   );
 };
 
-// // ─── TAB 3: ARTIST HUB ───────────────────────────────────────────────────────
 
-// const ArtistHubTab = ({ tours, toursLoading }) => {
-//   const [openArtist, setOpenArtist] = useState(null);
-//   const [openTour, setOpenTour] = useState(null);
-
-//   const artistMap = useMemo(() => {
-//     const map = {};
-//     tours.forEach((tour) => {
-//       const a = tour.artist;
-//       if (!a) return;
-//       const id = a._id;
-//       if (!map[id]) map[id] = { artist: a, tours: [] };
-//       map[id].tours.push(tour);
-//     });
-//     return Object.values(map);
-//   }, [tours]);
-
-//   return (
-//     <div className="px-6 py-10 max-w-4xl mx-auto">
-//       <div className="mb-8">
-//         <h2 className="text-3xl font-black text-white mb-1">Artist Hub</h2>
-//         <p className="text-white/40">Explore artist profiles and tour setlists</p>
-//       </div>
-
-//       {toursLoading ? (
-//         <div className="space-y-4">{[1, 2].map((i) => <Skeleton key={i} className="h-24" />)}</div>
-//       ) : artistMap.length === 0 ? (
-//         <p className="text-white/30 text-center py-20">No artists found.</p>
-//       ) : (
-//         <div className="space-y-4">
-//           {artistMap.map(({ artist, tours: artistTours }) => {
-//             const isOpen = openArtist === artist._id;
-//             return (
-//               <div key={artist._id} className="bg-white/4 border border-white/10 rounded-3xl overflow-hidden hover:border-violet-500/20 transition-all duration-300">
-//                 {/* Collapsed Header */}
-//                 <button
-//                   onClick={() => setOpenArtist(isOpen ? null : artist._id)}
-//                   className="w-full flex items-center justify-between p-6 cursor-pointer text-left"
-//                 >
-//                   <div className="flex items-center gap-4">
-//                     <div className="w-12 h-12 bg-gradient-to-br from-violet-600 to-rose-500 rounded-2xl flex items-center justify-center text-white font-black text-lg">
-//                       {artist.name?.[0]}
-//                     </div>
-//                     <div>
-//                       <h3 className="text-white font-bold text-lg">{artist.name}</h3>
-//                       <div className="flex items-center gap-3 mt-0.5">
-//                         <span className="text-rose-400 text-xs font-semibold capitalize">{artist.type}</span>
-//                         <span className="text-white/30 text-xs">·</span>
-//                         <span className="text-white/40 text-xs">{artist.agency}</span>
-//                         {artist.debutYear && (
-//                           <>
-//                             <span className="text-white/30 text-xs">·</span>
-//                             <span className="text-white/40 text-xs">Debut {artist.debutYear}</span>
-//                           </>
-//                         )}
-//                       </div>
-//                     </div>
-//                   </div>
-//                   <div className="text-white/30 transition-transform duration-300" style={{ transform: isOpen ? "rotate(180deg)" : "rotate(0deg)" }}>
-//                     <ChevronDown size={20} />
-//                   </div>
-//                 </button>
-
-//                 {/* Expanded Content */}
-//                 <div
-//                   className="overflow-hidden transition-all duration-500"
-//                   style={{ maxHeight: isOpen ? "2000px" : "0px" }}
-//                 >
-//                   <div className="px-6 pb-6 space-y-5 border-t border-white/5 pt-5">
-//                     {/* Members */}
-//                     {artist.type === "group" && artist.members?.length > 0 && (
-//                       <div>
-//                         <p className="text-white/40 text-xs uppercase tracking-widest font-semibold mb-2">Members</p>
-//                         <div className="flex flex-wrap gap-2">
-//                           {artist.members.map((m) => (
-//                             <span key={m} className="bg-violet-600/20 border border-violet-500/30 text-violet-300 text-xs px-3 py-1 rounded-full font-medium">
-//                               {m}
-//                             </span>
-//                           ))}
-//                         </div>
-//                       </div>
-//                     )}
-
-//                     {/* Description */}
-//                     {artist.description && (
-//                       <div>
-//                         <p className="text-white/40 text-xs uppercase tracking-widest font-semibold mb-2">About</p>
-//                         <p className="text-white/60 text-sm leading-relaxed">{artist.description}</p>
-//                       </div>
-//                     )}
-
-//                     {/* Tours */}
-//                     <div>
-//                       <p className="text-white/40 text-xs uppercase tracking-widest font-semibold mb-3">Tours ({artistTours.length})</p>
-//                       <div className="space-y-3">
-//                         {artistTours.map((tour) => (
-//                           <div key={tour._id} className="bg-white/4 rounded-2xl overflow-hidden border border-white/8">
-//                             <button
-//                               onClick={() => setOpenTour(openTour === tour._id ? null : tour._id)}
-//                               className="w-full flex items-center justify-between px-5 py-4 cursor-pointer"
-//                             >
-//                               <div className="flex items-center gap-3">
-//                                 <span className="text-white font-semibold text-sm">{tour.title}</span>
-//                                 <span className="text-white/30 text-xs">{tour.year}</span>
-//                                 <Badge label={tour.status} />
-//                               </div>
-//                               {openTour === tour._id ? <ChevronUp size={16} className="text-white/30" /> : <ChevronDown size={16} className="text-white/30" />}
-//                             </button>
-
-<<<<<<< HEAD
-//                             {openTour === tour._id && (
-//                               <div className="px-5 pb-4 space-y-3 border-t border-white/5 pt-3">
-//                                 {tour.concerts?.map((c, i) => (
-//                                   <div key={i} className="bg-white/4 rounded-xl p-4">
-//                                     <div className="flex justify-between items-start mb-3">
-//                                       <div>
-//                                         <p className="text-white text-sm font-semibold">{fmt.date(c.date)}</p>
-//                                         <p className="text-white/40 text-xs">{c.venue?.name}, {c.venue?.city}</p>
-//                                       </div>
-//                                       <Badge label={c.status} />
-//                                     </div>
-//                                     {c.setlist?.length > 0 && (
-//                                       <div>
-//                                         <p className="text-white/30 text-xs uppercase tracking-widest mb-2 flex items-center gap-1">
-//                                           <Music size={10} /> Setlist
-//                                         </p>
-//                                         <ol className="space-y-1">
-//                                           {c.setlist.map((song, si) => (
-//                                             <li key={si} className="flex items-center gap-2 text-violet-300 text-xs">
-//                                               <span className="text-white/20 w-4 text-right">{si + 1}.</span>
-//                                               {song}
-//                                             </li>
-//                                           ))}
-//                                         </ol>
-//                                       </div>
-//                                     )}
-//                                   </div>
-//                                 ))}
-//                               </div>
-//                             )}
-//                           </div>
-//                         ))}
-//                       </div>
-//                     </div>
-//                   </div>
-//                 </div>
-//               </div>
-//             );
-//           })}
-//         </div>
-//       )}
-//     </div>
-//   );
-// };
-=======
-                            {openTour === tour._id && (
-                              <div className="px-5 pb-4 space-y-3 border-t border-white/5 pt-3">
-                                {tour.concerts?.map((c, i) => (
-                                  <div key={i} className="bg-white/4 rounded-xl p-4">
-                                    <div className="flex justify-between items-start mb-3">
-                                      <div>
-                                        <p className="text-white text-sm font-semibold">{fmt.date(c.date)}</p>
-                                        <p className="text-white/40 text-xs">{c.venue?.name}, {c.venue?.city}</p>
-                                      </div>
-                                      <Badge label={c.status} />
-                                    </div>
-                                    {c.setlist?.length > 0 && (
-                                      <div>
-                                        <p className="text-white/30 text-xs uppercase tracking-widest mb-2 flex items-center gap-1">
-                                          <Music size={10} /> Setlist
-                                        </p>
-                                        <ol className="space-y-1">
-                                          {c.setlist.map((song, si) => (
-                                            <li key={si} className="flex items-center gap-2 text-violet-300 text-xs">
-                                              <span className="text-white/20 w-4 text-right">{si + 1}.</span>
-                                              {song}
-                                            </li>
-                                          ))}
-                                        </ol>
-                                      </div>
-                                    )}
-                                  </div>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-};
 // ─── AUTH SCREEN (Login / Sign Up) ───────────────────────────────────────────
->>>>>>> main
 
 const AuthScreen = ({ onAuthSuccess, showToast }) => {
   const [mode, setMode] = useState("login"); // "login" | "signup"
@@ -1222,7 +1013,6 @@ export default function App() {
 
   useEffect(() => { fetchTours(); }, [fetchTours]);
 
-<<<<<<< HEAD
   // Used by the Showcase module: jump to the Ticket Office pre-filtered to a tour.
   const goToTickets = useCallback((query = "") => {
     setTicketSearch(query);
@@ -1231,13 +1021,6 @@ export default function App() {
   }, []);
 
   const TABS = [
-    { id: "home",     label: "Home",             icon: Sparkles  },
-    { id: "tickets",  label: "Ticket Office",    icon: Ticket    },
-    { id: "artists",  label: "Artist Hub",       icon: Mic2      },
-    { id: "insights", label: "Manager Insights", icon: BarChart3 },
-    { id: "panel",    label: "Control Panel",    icon: Settings  },
-=======
-    const TABS = [
     { id: "home",     label: "Home",          icon: Sparkles },
     { id: "tickets",  label: "Ticket Office", icon: Ticket   },
     { id: "artists",  label: "Artist Hub",    icon: Mic2     },
@@ -1247,7 +1030,6 @@ export default function App() {
           { id: "panel",    label: "Control Panel",    icon: Settings  },
         ]
       : []),
->>>>>>> main
   ];
 
   return (
