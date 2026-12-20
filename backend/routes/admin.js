@@ -4,40 +4,11 @@ const router = express.Router();
 const Tour = require('../models/Tour');
 const Ticket = require('../models/Ticket');
 const Artist = require('../models/Artist');
-const Venue = require('../models/Venue');   
+const Venue = require('../models/Venue');
+const { requireAuth, requireManager } = require('../middleware/auth');
 
-// ─────────────────────────────────────────────
-// MIDDLEWARE — Role-Based Access Control Gatekeeper
-//
-// Reads the custom 'x-user-role' header sent by the frontend.
-// If the value is not exactly 'manager', the request is
-// terminated here with a 403 Forbidden before any DB work runs.
-// This middleware is applied to every route in this file via
-// router.use(), so no individual route needs to repeat this check.
-// ─────────────────────────────────────────────
-const requireManager = (req, res, next) => {
-  const role = req.headers['x-user-role'];
-
-  if (!role) {
-    return res.status(401).json({
-      success: false,
-      message: 'Unauthorized: No role header provided. Please log in.'
-    });
-  }
-
-  if (role !== 'manager') {
-    return res.status(403).json({
-      success: false,
-      message: `Forbidden: This endpoint requires manager privileges. Received role: '${role}'.`
-    });
-  }
-
-  // Role confirmed — pass control to the actual route handler
-  next();
-};
-
-// Apply the gatekeeper to ALL routes defined in this file
-router.use(requireManager);
+// Every admin route needs a valid token AND role === 'manager'
+router.use(requireAuth, requireManager);
 
 // ─────────────────────────────────────────────
 // GET /api/admin/analytics
