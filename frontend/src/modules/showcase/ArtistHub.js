@@ -3,6 +3,7 @@ import {
   Search, X, Mic2, Users, ArrowLeft, Calendar, Globe, RefreshCw, Plus,
   AlertTriangle, ChevronDown, ChevronUp, Ticket,
 } from "lucide-react";
+import ReviewsPanel from "../../components/ReviewsPanel";
 import { Badge, Skeleton, TypeBadge } from "./ui";
 import ConcertRow from "./ConcertRow";
 import TourDiscovery from "./TourDiscovery";
@@ -152,6 +153,19 @@ function ArtistProfile({ artist, tours, onBack, goToTickets }) {
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* Fan Reviews & AI Pulse */}
+      {sortedTours.length > 0 && (
+        <div className="mt-8 pt-6 border-t border-white/10">
+          <p className="text-white/40 text-xs uppercase tracking-widest font-semibold mb-3">
+            Fan Reviews & Ratings
+          </p>
+          <ReviewsPanel
+            tourId={sortedTours[0]._id}
+            artistId={artist._id}
+          />
         </div>
       )}
     </div>

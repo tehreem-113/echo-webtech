@@ -1,10 +1,12 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import axios from "axios";
+import AdminCatalogPanel from "./components/AdminCatalogPanel";
+import AiConciergeDrawer from "./components/AiConciergeDrawer";
 import {
   Sparkles, Ticket, Mic2, BarChart3, Settings, ShieldCheck, User,
   Globe, Users, TrendingUp, X, CheckCircle,
   XCircle, LockKeyhole, Loader2, RefreshCw, Trash2, PenLine, Plus,
-  MapPin, Calendar, DollarSign, AlertTriangle, Star, LogOut
+  MapPin, Calendar, DollarSign, AlertTriangle, LogOut
 } from "lucide-react";
 import ArtistHubTab from "./modules/showcase/ArtistHub";
 import ArtistForm from "./modules/showcase/ArtistForm";
@@ -12,7 +14,6 @@ import ArtistSelect from "./modules/showcase/ArtistSelect";
 import useArtists from "./modules/showcase/useArtists";
 
 const BASE_URL = "http://localhost:5000";
-//delete this //const MOCK_USER_ID = "6a24a2dc7091b2a6ef7d580f";
 
 // ─── Utility helpers ────────────────────────────────────────────────────────
 
@@ -267,7 +268,7 @@ const HomeTab = ({ tours, toursLoading, setActiveTab, userRole }) => {
         <div className="flex whitespace-nowrap" style={{ animation: "marquee 30s linear infinite" }}>
           {[1, 2].map((i) => (
             <span key={i} className="text-violet-400/50 text-xs font-semibold uppercase tracking-widest px-4">
-              TOKYO DOME • LOS ANGELES MEMORIAL COLISEUM • WEMBLEY STADIUM • MADISON SQUARE GARDEN • OLYMPIC STADIUM SEOUL • SINGAPORE NATIONAL STADIUM • SYDNEY OLYMPIC PARK • BERLIN OLYMPIASTADION •&nbsp;
+              TOKYO DOME • LOS ANGELES MEMORIAL COLISEUM • WEMBLEY STADIUM • MADISON SQUARE GARDEN • OLYMPIC STADIUM SEOUL • SINGAPORE NATIONAL STADIUM • SYDNEY OLYMPIC PARK • BERLIN OLYMPIASTADION • 
             </span>
           ))}
         </div>
@@ -277,8 +278,8 @@ const HomeTab = ({ tours, toursLoading, setActiveTab, userRole }) => {
       <div className="grid grid-cols-3 gap-px bg-white/5 border-b border-white/5">
         {[
           { icon: Globe, label: "Tours Active", value: activeTours.toLocaleString() },
-                    { icon: TrendingUp, label: "Concerts", value: totalConcerts.toLocaleString() },
-                    { icon: Users, label: "Seats Available", value: seatsLeft.toLocaleString() },
+          { icon: TrendingUp, label: "Concerts", value: totalConcerts.toLocaleString() },
+          { icon: Users, label: "Seats Available", value: seatsLeft.toLocaleString() },
         ].map(({ icon: Icon, label, value }) => (
           <div key={label} className="bg-black/60 flex flex-col items-center justify-center py-8 gap-1">
             <Icon size={18} className="text-violet-400 mb-1" />
@@ -444,7 +445,6 @@ const TicketOfficeTab = ({ tours, toursLoading, showToast, setBookingModal, init
   );
 };
 
-
 // ─── AUTH SCREEN (Login / Sign Up) ───────────────────────────────────────────
 
 const AuthScreen = ({ onAuthSuccess, showToast }) => {
@@ -498,26 +498,40 @@ const AuthScreen = ({ onAuthSuccess, showToast }) => {
           {mode === "signup" && (
             <div>
               <label className="block text-white/40 text-xs uppercase tracking-wider font-semibold mb-2">Username</label>
-              <input className={inputClass} value={form.username}
-                onChange={(e) => setForm({ ...form, username: e.target.value })} />
+              <input
+                className={inputClass}
+                value={form.username}
+                onChange={(e) => setForm({ ...form, username: e.target.value })}
+              />
               {errors.username && <p className="text-rose-400 text-xs mt-1">{errors.username}</p>}
             </div>
           )}
           <div>
             <label className="block text-white/40 text-xs uppercase tracking-wider font-semibold mb-2">Email</label>
-            <input type="email" className={inputClass} value={form.email}
-              onChange={(e) => setForm({ ...form, email: e.target.value })} />
+            <input
+              type="email"
+              className={inputClass}
+              value={form.email}
+              onChange={(e) => setForm({ ...form, email: e.target.value })}
+            />
             {errors.email && <p className="text-rose-400 text-xs mt-1">{errors.email}</p>}
           </div>
           <div>
             <label className="block text-white/40 text-xs uppercase tracking-wider font-semibold mb-2">Password</label>
-            <input type="password" className={inputClass} value={form.password}
-              onChange={(e) => setForm({ ...form, password: e.target.value })} />
+            <input
+              type="password"
+              className={inputClass}
+              value={form.password}
+              onChange={(e) => setForm({ ...form, password: e.target.value })}
+            />
             {errors.password && <p className="text-rose-400 text-xs mt-1">{errors.password}</p>}
           </div>
 
-          <button type="submit" disabled={loading}
-            className="w-full bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white font-bold py-3 rounded-full transition-all cursor-pointer flex items-center justify-center gap-2">
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white font-bold py-3 rounded-full transition-all cursor-pointer flex items-center justify-center gap-2"
+          >
             {loading && <Loader2 size={15} className="animate-spin" />}
             {mode === "login" ? "Log In" : "Sign Up"}
           </button>
@@ -525,9 +539,11 @@ const AuthScreen = ({ onAuthSuccess, showToast }) => {
 
         <p className="text-white/40 text-sm text-center mt-6">
           {mode === "login" ? "New to ECHO? " : "Already have an account? "}
-          <button type="button"
+          <button
+            type="button"
             onClick={() => { setMode(mode === "login" ? "signup" : "login"); setErrors({}); }}
-            className="text-violet-400 font-semibold hover:underline cursor-pointer">
+            className="text-violet-400 font-semibold hover:underline cursor-pointer"
+          >
             {mode === "login" ? "Sign up" : "Log in"}
           </button>
         </p>
@@ -535,6 +551,7 @@ const AuthScreen = ({ onAuthSuccess, showToast }) => {
     </div>
   );
 };
+
 // ─── LOCK SCREEN ─────────────────────────────────────────────────────────────
 
 const LockScreen = () => (
@@ -555,7 +572,7 @@ const ManagerInsightsTab = ({ userRole, token, showToast }) => {
   const [analytics, setAnalytics] = useState([]);
   const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(false);
-    const axiosConfig = useMemo(() => ({ headers: { Authorization: `Bearer ${token}` } }), [token]);
+  const axiosConfig = useMemo(() => ({ headers: { Authorization: `Bearer ${token}` } }), [token]);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -585,7 +602,7 @@ const ManagerInsightsTab = ({ userRole, token, showToast }) => {
     }
   };
 
-    if (userRole !== "manager") return <LockScreen />;
+  if (userRole !== "manager") return <LockScreen />;
 
   const totalRevenue = analytics.reduce((s, r) => s + (r.totalRevenue || 0), 0);
   const totalSold = analytics.reduce((s, r) => s + (r.totalTicketsSold || 0), 0);
@@ -718,8 +735,8 @@ const ManagerInsightsTab = ({ userRole, token, showToast }) => {
 
 // ─── TAB 5: CONTROL PANEL ────────────────────────────────────────────────────
 
-const ControlPanelTab = ({ userRole, token, showToast, tours, fetchTours }) => {
-    const axiosConfig = useMemo(() => ({ headers: { Authorization: `Bearer ${token}` } }), [token]);
+const ControlPanelTab = ({ userRole, token, showToast, tours, fetchArtists, fetchTours }) => {
+  const axiosConfig = useMemo(() => ({ headers: { Authorization: `Bearer ${token}` } }), [token]);
 
   // Add Tour form state
   const [form, setForm] = useState({ title: "", year: new Date().getFullYear(), artist: "", status: "Upcoming" });
@@ -818,17 +835,17 @@ const ControlPanelTab = ({ userRole, token, showToast, tours, fetchTours }) => {
               />
             </div>
           ))}
-          
-                    <div className="md:col-span-2">
-                      <ArtistSelect
-                        artists={artists}
-                        loading={artistsLoading}
-                        error={artistsError}
-                        value={form.artist}
-                        onChange={(id) => setForm((p) => ({ ...p, artist: id }))}
-                        onRetry={refetchArtists}
-                      />
-                    </div>
+
+          <div className="md:col-span-2">
+            <ArtistSelect
+              artists={artists}
+              loading={artistsLoading}
+              error={artistsError}
+              value={form.artist}
+              onChange={(id) => setForm((p) => ({ ...p, artist: id }))}
+              onRetry={refetchArtists}
+            />
+          </div>
 
           <div>
             <label className="block text-white/40 text-xs uppercase tracking-wider font-semibold mb-2">Status</label>
@@ -851,6 +868,15 @@ const ControlPanelTab = ({ userRole, token, showToast, tours, fetchTours }) => {
         >
           {formLoading ? <><Loader2 size={15} className="animate-spin" /> Creating...</> : <><Plus size={15} /> Create Tour</>}
         </button>
+      </div>
+
+      <div className="mb-8">
+        <AdminCatalogPanel
+          onChanged={() => {
+            fetchTours();
+            fetchArtists?.();
+          }}
+        />
       </div>
 
       {/* Manage Existing Tours */}
@@ -954,7 +980,7 @@ const ControlPanelTab = ({ userRole, token, showToast, tours, fetchTours }) => {
 // ─── ROOT APP COMPONENT ───────────────────────────────────────────────────────
 
 export default function App() {
-    const [token, setToken] = useState(() => localStorage.getItem("echo_token"));
+  const [token, setToken] = useState(() => localStorage.getItem("echo_token"));
   const [currentUser, setCurrentUser] = useState(() => {
     const saved = localStorage.getItem("echo_user");
     return saved ? JSON.parse(saved) : null;
@@ -963,6 +989,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState("home");
   const [tours, setTours] = useState([]);
   const [toursLoading, setToursLoading] = useState(false);
+  const [artists, setArtists] = useState([]);
   const [bookingModal, setBookingModal] = useState(null);
   const [ticketSearch, setTicketSearch] = useState("");
   const [toasts, setToasts] = useState([]);
@@ -972,6 +999,7 @@ export default function App() {
     () => ({ headers: token ? { Authorization: `Bearer ${token}` } : {} }),
     [token]
   );
+
   const showToast = useCallback((message, type = "success") => {
     const id = ++toastId.current;
     setToasts((prev) => [...prev, { id, message, type }]);
@@ -982,7 +1010,7 @@ export default function App() {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-    const handleAuthSuccess = (newToken, user) => {
+  const handleAuthSuccess = (newToken, user) => {
     localStorage.setItem("echo_token", newToken);
     localStorage.setItem("echo_user", JSON.stringify(user));
     setToken(newToken);
@@ -1011,7 +1039,19 @@ export default function App() {
     }
   }, [axiosConfig, showToast]);
 
-  useEffect(() => { fetchTours(); }, [fetchTours]);
+  const fetchArtists = useCallback(async () => {
+    try {
+      const res = await axios.get(`${BASE_URL}/api/admin/artists`, axiosConfig);
+      setArtists(res.data?.data || res.data || []);
+    } catch {
+      setArtists([]);
+    }
+  }, [axiosConfig]);
+
+  useEffect(() => {
+    fetchTours();
+    fetchArtists();
+  }, [fetchTours, fetchArtists]);
 
   // Used by the Showcase module: jump to the Ticket Office pre-filtered to a tour.
   const goToTickets = useCallback((query = "") => {
@@ -1073,7 +1113,7 @@ export default function App() {
               <span className="text-white/20 text-xs font-medium hidden sm:block">WORLD TOUR MGMT</span>
             </div>
 
-                        {/* Session Area */}
+            {/* Session Area */}
             <div className="flex items-center gap-3">
               {currentUser ? (
                 <>
@@ -1084,14 +1124,18 @@ export default function App() {
                     <span className="text-white text-sm font-medium">{currentUser.username}</span>
                     <span className="text-white/40 text-xs">{userRole === "manager" ? "Admin" : "Fan"}</span>
                   </div>
-                  <button onClick={handleLogout}
-                    className="flex items-center gap-1 text-white/50 hover:text-white text-sm cursor-pointer">
+                  <button
+                    onClick={handleLogout}
+                    className="flex items-center gap-1 text-white/50 hover:text-white text-sm cursor-pointer"
+                  >
                     <LogOut size={14} /> Log out
                   </button>
                 </>
               ) : (
-                <button onClick={() => setActiveTab("auth")}
-                  className="bg-violet-600 hover:bg-violet-500 text-white text-sm font-semibold px-4 py-1.5 rounded-full cursor-pointer">
+                <button
+                  onClick={() => setActiveTab("auth")}
+                  className="bg-violet-600 hover:bg-violet-500 text-white text-sm font-semibold px-4 py-1.5 rounded-full cursor-pointer"
+                >
                   Log In
                 </button>
               )}
@@ -1119,7 +1163,7 @@ export default function App() {
 
         {/* ── MAIN CONTENT ── */}
         <main style={{ paddingTop: "112px" }}>
-                    {activeTab === "auth" && (
+          {activeTab === "auth" && (
             <AuthScreen onAuthSuccess={handleAuthSuccess} showToast={showToast} />
           )}
           {activeTab === "home" && (
@@ -1142,12 +1186,13 @@ export default function App() {
           )}
           {activeTab === "artists" && (
             <ArtistHubTab
-                          tours={tours}
-                          toursLoading={toursLoading}
-                          userRole={userRole}
-                          setActiveTab={setActiveTab}
-                          goToTickets={goToTickets}
-                        />
+              tours={tours}
+              artists={artists}
+              toursLoading={toursLoading}
+              userRole={userRole}
+              setActiveTab={setActiveTab}
+              goToTickets={goToTickets}
+            />
           )}
           {activeTab === "insights" && (
             <ManagerInsightsTab
@@ -1163,6 +1208,7 @@ export default function App() {
               showToast={showToast}
               tours={tours}
               fetchTours={fetchTours}
+              fetchArtists={fetchArtists}
             />
           )}
         </main>
@@ -1179,6 +1225,12 @@ export default function App() {
             onLoginRequest={() => { setBookingModal(null); setActiveTab("auth"); }}
           />
         )}
+
+        {/* ── SITE-WIDE AI CONCIERGE ── */}
+        <AiConciergeDrawer
+          routeContext={activeTab}
+          role={userRole === "manager" ? "admin" : "fan"}
+        />
 
         {/* ── TOASTS ── */}
         <ToastContainer toasts={toasts} dismiss={dismissToast} />
