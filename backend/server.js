@@ -8,7 +8,7 @@ require('dotenv').config();
 // ── Route file imports ────────────────────────
 const tourRoutes = require('./routes/tours');
 const adminRoutes = require('./routes/admin');
-
+const artistRoutes = require('./routes/artists');
 const app = express();
 const PORT = process.env.PORT || 5000;
 
@@ -52,7 +52,7 @@ mongoose.connection.on('reconnected', () => {
 // ─────────────────────────────────────────────
 app.use('/api/tours', tourRoutes);
 app.use('/api/admin', adminRoutes);
-
+app.use('/api/artists', artistRoutes);
 // ─────────────────────────────────────────────
 // HEALTH CHECK ROUTE
 // Hit GET /api/health to confirm the server is
@@ -100,5 +100,6 @@ app.listen(PORT, () => {
   console.log(`📡 ECHO API listening on port ${PORT}`);
   console.log(`   Health check → http://localhost:${PORT}/api/health`);
   console.log(`   Tours        → http://localhost:${PORT}/api/tours`);
+  console.log(`   Artists      → http://localhost:${PORT}/api/artists`);
   console.log(`   Admin        → http://localhost:${PORT}/api/admin/analytics`);
 });
