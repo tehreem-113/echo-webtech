@@ -1,17 +1,19 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import axios from "axios";
-import ReviewsPanel from './components/ReviewsPanel';
-import AdminCatalogPanel from './components/AdminCatalogPanel';
-import AiConciergeDrawer from './components/AiConciergeDrawer';
+import AdminCatalogPanel from "./components/AdminCatalogPanel";
+import AiConciergeDrawer from "./components/AiConciergeDrawer";
 import {
   Sparkles, Ticket, Mic2, BarChart3, Settings, ShieldCheck, User,
-  Globe, Users, TrendingUp, ChevronDown, ChevronUp, X, CheckCircle,
+  Globe, Users, TrendingUp, X, CheckCircle,
   XCircle, LockKeyhole, Loader2, RefreshCw, Trash2, PenLine, Plus,
-  MapPin, Calendar, Music, DollarSign, AlertTriangle, Star
+  MapPin, Calendar, DollarSign, AlertTriangle, LogOut
 } from "lucide-react";
+import ArtistHubTab from "./modules/showcase/ArtistHub";
+import ArtistForm from "./modules/showcase/ArtistForm";
+import ArtistSelect from "./modules/showcase/ArtistSelect";
+import useArtists from "./modules/showcase/useArtists";
 
 const BASE_URL = "http://localhost:5000";
-const MOCK_USER_ID = "6a24a2dc7091b2a6ef7d580f";
 
 // ─── Utility helpers ────────────────────────────────────────────────────────
 
@@ -70,20 +72,37 @@ const Skeleton = ({ className = "" }) => (
 
 // ─── Booking Modal ────────────────────────────────────────────────────────────
 
-const BookingModal = ({ data, userRole, onClose, showToast, onSuccess }) => {
+const BookingModal = ({ data, currentUser, token, onClose, showToast, onSuccess, onLoginRequest }) => {
   const { tour, concert } = data;
-  const [category, setCategory] = useState("Standing");
+  const [section, setSection] = useState("Standing");
+  const [quantity, setQuantity] = useState(1);
   const [loading, setLoading] = useState(false);
 
+  const SECTIONS = [
+    { key: "VIP",      label: "VIP",      multiplier: 2,   perk: "Front row access" },
+    { key: "Seated",   label: "Seated",   multiplier: 1.2, perk: "Reserved seating" },
+    { key: "Standing", label: "Standing", multiplier: 1,   perk: "General admission" },
+  ];
+
+  const selected = SECTIONS.find((s) => s.key === section);
+  const unitPrice = Math.round(concert.ticketPrice * selected.multiplier);
+  const total = unitPrice * quantity;
+  const maxQty = Math.min(6, concert.availableTickets || 0);
+
   const handleBook = async () => {
+    if (!currentUser || !token) {
+      showToast("Please log in to book tickets.", "error");
+      onLoginRequest();
+      return;
+    }
     setLoading(true);
     try {
       await axios.post(
         `${BASE_URL}/api/tours/${tour._id}/concerts/${concert.concertId}/book`,
-        { userId: MOCK_USER_ID, seatCategory: category },
-        { headers: { "x-user-role": userRole } }
+        { seatCategory: section, quantity },
+        { headers: { Authorization: `Bearer ${token}` } }
       );
-      showToast("Ticket Booked! 🎉 Enjoy the show!", "success");
+      showToast(`Booked ${quantity} ${section} ticket${quantity > 1 ? "s" : ""}!`, "success");
       onSuccess();
       onClose();
     } catch (err) {
@@ -95,71 +114,87 @@ const BookingModal = ({ data, userRole, onClose, showToast, onSuccess }) => {
 
   return (
     <div className="fixed inset-0 z-[999] flex items-center justify-center bg-black/70 backdrop-blur-md p-4">
-      <div className="bg-zinc-950 border border-white/10 rounded-3xl p-8 w-full max-w-md shadow-2xl shadow-violet-900/20 relative">
-        <button onClick={onClose} className="absolute top-5 right-5 text-white/40 hover:text-white transition-colors cursor-pointer">
+      <div className="bg-zinc-950 border border-white/10 rounded-3xl p-8 w-full max-w-lg shadow-2xl relative max-h-[90vh] overflow-y-auto">
+        <button onClick={onClose} className="absolute top-5 right-5 text-white/40 hover:text-white cursor-pointer">
           <X size={20} />
         </button>
 
-        <div className="mb-6">
-          <p className="text-violet-400 text-xs font-semibold uppercase tracking-widest mb-1">Booking Ticket</p>
-          <h2 className="text-2xl font-bold text-white">{tour.title}</h2>
-          <p className="text-white/50 text-sm mt-1">{tour.artist?.name}</p>
-        </div>
+        <p className="text-violet-400 text-xs font-semibold uppercase tracking-widest mb-1">Book Tickets</p>
+        <h2 className="text-2xl font-bold text-white">{tour.title}</h2>
+        <p className="text-white/50 text-sm mt-1 mb-5">
+          {tour.artist?.name} · {concert.venue?.name}, {concert.venue?.city} · {fmt.date(concert.date)}
+        </p>
 
-        <div className="bg-white/5 rounded-2xl p-4 mb-6 space-y-2 border border-white/8">
-          <div className="flex items-center gap-2 text-white/70 text-sm">
-            <MapPin size={14} className="text-violet-400" />
-            <span>{concert.venue?.name}, {concert.venue?.city}</span>
-          </div>
-          <div className="flex items-center gap-2 text-white/70 text-sm">
-            <Calendar size={14} className="text-violet-400" />
-            <span>{fmt.date(concert.date)}</span>
-          </div>
-          <div className="flex items-center gap-2 text-white/70 text-sm">
-            <DollarSign size={14} className="text-violet-400" />
-            <span className="text-white font-bold text-base">${concert.ticketPrice} per ticket</span>
-          </div>
-          <div className="flex items-center gap-2 text-white/70 text-sm">
-            <Users size={14} className="text-violet-400" />
-            <span>{concert.availableTickets?.toLocaleString()} seats remaining</span>
-          </div>
-        </div>
-
-        <div className="mb-6">
-          <p className="text-white/50 text-xs uppercase tracking-widest font-semibold mb-3">Seat Category</p>
-          <div className="flex gap-2">
-            {["VIP", "Standing", "Seated"].map((cat) => (
+        {/* Section map */}
+        <p className="text-white/50 text-xs uppercase tracking-widest font-semibold mb-3">Choose a Section</p>
+        <div className="grid grid-cols-3 gap-3 mb-6">
+          {SECTIONS.map((s) => {
+            const active = section === s.key;
+            return (
               <button
-                key={cat}
-                onClick={() => setCategory(cat)}
-                className={`flex-1 py-2.5 rounded-full text-sm font-semibold border transition-all duration-200 cursor-pointer ${
-                  category === cat
-                    ? "bg-violet-600 border-violet-500 text-white shadow-lg shadow-violet-500/30"
-                    : "bg-white/5 border-white/10 text-white/50 hover:text-white hover:border-white/20"
+                key={s.key}
+                onClick={() => setSection(s.key)}
+                className={`rounded-2xl border p-3 text-left transition-all cursor-pointer ${
+                  active
+                    ? "bg-violet-600/30 border-violet-500 shadow-lg shadow-violet-500/20"
+                    : "bg-white/5 border-white/10 hover:border-white/25"
                 }`}
               >
-                {cat}
+                <p className="text-white font-bold text-sm">{s.label}</p>
+                <p className="text-violet-300 text-xs font-semibold mt-1">
+                  ${Math.round(concert.ticketPrice * s.multiplier)}
+                </p>
+                <p className="text-white/40 text-[11px] mt-1">{s.perk}</p>
               </button>
-            ))}
-          </div>
-          {category === "VIP" && (
-            <p className="text-amber-400/70 text-xs mt-2 flex items-center gap-1">
-              <Star size={11} /> Premium experience — front row access included
-            </p>
-          )}
+            );
+          })}
         </div>
 
-        <div className="bg-white/3 rounded-xl px-4 py-2.5 mb-6 border border-white/8">
-          <p className="text-white/30 text-xs">Mock Session User ID</p>
-          <p className="text-white/50 text-xs font-mono">{MOCK_USER_ID}</p>
+        {/* Quantity */}
+        <p className="text-white/50 text-xs uppercase tracking-widest font-semibold mb-3">Quantity</p>
+        <div className="flex items-center gap-4 mb-6">
+          <button
+            onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+            disabled={quantity <= 1}
+            className="w-10 h-10 rounded-full bg-white/5 border border-white/10 text-white text-lg disabled:opacity-30 cursor-pointer"
+          >
+            −
+          </button>
+          <span className="text-white text-xl font-bold w-8 text-center">{quantity}</span>
+          <button
+            onClick={() => setQuantity((q) => Math.min(maxQty, q + 1))}
+            disabled={quantity >= maxQty}
+            className="w-10 h-10 rounded-full bg-white/5 border border-white/10 text-white text-lg disabled:opacity-30 cursor-pointer"
+          >
+            +
+          </button>
+          <span className="text-white/40 text-xs">
+            Max 6 per booking · {concert.availableTickets?.toLocaleString()} left
+          </span>
         </div>
+
+        {/* Summary */}
+        <div className="bg-white/5 border border-white/10 rounded-2xl p-4 mb-6 space-y-2 text-sm">
+          <div className="flex justify-between text-white/60">
+            <span>{selected.label} × {quantity}</span>
+            <span>${unitPrice} each</span>
+          </div>
+          <div className="flex justify-between text-white font-bold text-base border-t border-white/10 pt-2">
+            <span>Total</span>
+            <span>${total.toLocaleString()}</span>
+          </div>
+        </div>
+
+        {!currentUser && (
+          <p className="text-amber-400/80 text-xs mb-3">You must log in before booking.</p>
+        )}
 
         <button
           onClick={handleBook}
-          disabled={loading}
-          className="w-full bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white font-bold py-3.5 rounded-full transition-all duration-200 hover:scale-[1.02] hover:shadow-lg hover:shadow-violet-500/30 cursor-pointer flex items-center justify-center gap-2"
+          disabled={loading || concert.availableTickets === 0}
+          className="w-full bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white font-bold py-3.5 rounded-full transition-all cursor-pointer flex items-center justify-center gap-2"
         >
-          {loading ? <><Loader2 size={16} className="animate-spin" /> Processing...</> : `Confirm Booking — ${fmt.money(concert.ticketPrice)}`}
+          {loading ? <><Loader2 size={16} className="animate-spin" /> Processing...</> : `Confirm — $${total.toLocaleString()}`}
         </button>
       </div>
     </div>
@@ -169,7 +204,13 @@ const BookingModal = ({ data, userRole, onClose, showToast, onSuccess }) => {
 // ─── TAB 1: HOME ─────────────────────────────────────────────────────────────
 
 const HomeTab = ({ tours, toursLoading, setActiveTab, userRole }) => {
-  const featured = tours[0];
+  const featured = tours.find((t) => t.status !== "Completed") || tours[0];
+  const activeTours = tours.filter((t) => t.status !== "Completed").length;
+  const totalConcerts = tours.reduce((n, t) => n + (t.concerts?.length || 0), 0);
+  const seatsLeft = tours.reduce(
+    (n, t) => n + (t.concerts || []).reduce((m, c) => m + (c.status === "Cancelled" ? 0 : Number(c.availableTickets) || 0), 0),
+    0
+  );
 
   return (
     <div className="min-h-screen">
@@ -227,7 +268,7 @@ const HomeTab = ({ tours, toursLoading, setActiveTab, userRole }) => {
         <div className="flex whitespace-nowrap" style={{ animation: "marquee 30s linear infinite" }}>
           {[1, 2].map((i) => (
             <span key={i} className="text-violet-400/50 text-xs font-semibold uppercase tracking-widest px-4">
-              TOKYO DOME • LOS ANGELES MEMORIAL COLISEUM • WEMBLEY STADIUM • MADISON SQUARE GARDEN • OLYMPIC STADIUM SEOUL • SINGAPORE NATIONAL STADIUM • SYDNEY OLYMPIC PARK • BERLIN OLYMPIASTADION •&nbsp;
+              TOKYO DOME • LOS ANGELES MEMORIAL COLISEUM • WEMBLEY STADIUM • MADISON SQUARE GARDEN • OLYMPIC STADIUM SEOUL • SINGAPORE NATIONAL STADIUM • SYDNEY OLYMPIC PARK • BERLIN OLYMPIASTADION • 
             </span>
           ))}
         </div>
@@ -236,13 +277,13 @@ const HomeTab = ({ tours, toursLoading, setActiveTab, userRole }) => {
       {/* Stats Strip */}
       <div className="grid grid-cols-3 gap-px bg-white/5 border-b border-white/5">
         {[
-          { icon: Globe, label: "Tours Active", value: "2" },
-          { icon: Users, label: "Total Seats", value: "132,500" },
-          { icon: TrendingUp, label: "Revenue Tracked", value: "₩ Live" },
+          { icon: Globe, label: "Tours Active", value: activeTours.toLocaleString() },
+          { icon: TrendingUp, label: "Concerts", value: totalConcerts.toLocaleString() },
+          { icon: Users, label: "Seats Available", value: seatsLeft.toLocaleString() },
         ].map(({ icon: Icon, label, value }) => (
           <div key={label} className="bg-black/60 flex flex-col items-center justify-center py-8 gap-1">
             <Icon size={18} className="text-violet-400 mb-1" />
-            <span className="text-2xl md:text-3xl font-black text-white">{value}</span>
+            <span className="text-2xl md:text-3xl font-black text-white">{toursLoading ? "…" : value}</span>
             <span className="text-white/40 text-xs uppercase tracking-wider">{label}</span>
           </div>
         ))}
@@ -294,8 +335,8 @@ const HomeTab = ({ tours, toursLoading, setActiveTab, userRole }) => {
 
 // ─── TAB 2: TICKET OFFICE ────────────────────────────────────────────────────
 
-const TicketOfficeTab = ({ tours, toursLoading, userRole, showToast, setBookingModal }) => {
-  const [search, setSearch] = useState("");
+const TicketOfficeTab = ({ tours, toursLoading, showToast, setBookingModal, initialSearch = "" }) => {
+  const [search, setSearch] = useState(initialSearch);
 
   const filtered = useMemo(() =>
     tours.filter((t) =>
@@ -404,201 +445,134 @@ const TicketOfficeTab = ({ tours, toursLoading, userRole, showToast, setBookingM
   );
 };
 
-// ─── TAB 3: ARTIST HUB ───────────────────────────────────────────────────────
+// ─── AUTH SCREEN (Login / Sign Up) ───────────────────────────────────────────
 
-const ArtistHubTab = ({ tours, artists = [], toursLoading }) => {
-  const [openArtist, setOpenArtist] = useState(null);
-  const [openTour, setOpenTour] = useState(null);
+const AuthScreen = ({ onAuthSuccess, showToast }) => {
+  const [mode, setMode] = useState("login"); // "login" | "signup"
+  const [loading, setLoading] = useState(false);
+  const [errors, setErrors] = useState({});
+  const [form, setForm] = useState({ username: "", email: "", password: "" });
 
-  const artistMap = useMemo(() => {
-    const map = {};
-    artists.forEach((a) => {
-      if (a?._id) map[a._id] = { artist: a, tours: [] };
-    });
-    tours.forEach((tour) => {
-      const a = tour.artist;
-      if (!a) return;
-      if (!map[a._id]) map[a._id] = { artist: a, tours: [] };
-      map[a._id].tours.push(tour);
-    });
-    return Object.values(map);
-  }, [tours, artists]);
+  const validate = () => {
+    const e = {};
+    if (mode === "signup" && form.username.trim().length < 3) e.username = "At least 3 characters.";
+    if (!/^\S+@\S+\.\S+$/.test(form.email)) e.email = "Enter a valid email.";
+    if (form.password.length < 6) e.password = "At least 6 characters.";
+    setErrors(e);
+    return Object.keys(e).length === 0;
+  };
+
+  const handleSubmit = async (ev) => {
+    ev.preventDefault();
+    if (!validate()) return;
+    setLoading(true);
+    try {
+      const url = mode === "login" ? "/api/auth/login" : "/api/auth/register";
+      const payload = mode === "login"
+        ? { email: form.email, password: form.password }
+        : form;
+      const res = await axios.post(`${BASE_URL}${url}`, payload);
+      onAuthSuccess(res.data.data.token, res.data.data.user);
+      showToast(mode === "login" ? "Welcome back!" : "Account created!", "success");
+    } catch (err) {
+      showToast(err?.response?.data?.message || "Something went wrong.", "error");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const inputClass =
+    "w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-white/20 focus:outline-none focus:border-violet-500/50 transition-all text-sm";
+
   return (
-    <div className="px-6 py-10 max-w-4xl mx-auto">
-      <div className="mb-8">
-        <h2 className="text-3xl font-black text-white mb-1">Artist Hub</h2>
-        <p className="text-white/40">Explore artist profiles and tour setlists</p>
+    <div className="flex items-center justify-center min-h-[70vh] px-6">
+      <div className="w-full max-w-md bg-white/4 border border-white/10 rounded-3xl p-8">
+        <h2 className="text-2xl font-black text-white mb-1">
+          {mode === "login" ? "Log In" : "Create Account"}
+        </h2>
+        <p className="text-white/40 text-sm mb-6">
+          {mode === "login" ? "Welcome back to ECHO" : "Join ECHO as a fan"}
+        </p>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {mode === "signup" && (
+            <div>
+              <label className="block text-white/40 text-xs uppercase tracking-wider font-semibold mb-2">Username</label>
+              <input
+                className={inputClass}
+                value={form.username}
+                onChange={(e) => setForm({ ...form, username: e.target.value })}
+              />
+              {errors.username && <p className="text-rose-400 text-xs mt-1">{errors.username}</p>}
+            </div>
+          )}
+          <div>
+            <label className="block text-white/40 text-xs uppercase tracking-wider font-semibold mb-2">Email</label>
+            <input
+              type="email"
+              className={inputClass}
+              value={form.email}
+              onChange={(e) => setForm({ ...form, email: e.target.value })}
+            />
+            {errors.email && <p className="text-rose-400 text-xs mt-1">{errors.email}</p>}
+          </div>
+          <div>
+            <label className="block text-white/40 text-xs uppercase tracking-wider font-semibold mb-2">Password</label>
+            <input
+              type="password"
+              className={inputClass}
+              value={form.password}
+              onChange={(e) => setForm({ ...form, password: e.target.value })}
+            />
+            {errors.password && <p className="text-rose-400 text-xs mt-1">{errors.password}</p>}
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white font-bold py-3 rounded-full transition-all cursor-pointer flex items-center justify-center gap-2"
+          >
+            {loading && <Loader2 size={15} className="animate-spin" />}
+            {mode === "login" ? "Log In" : "Sign Up"}
+          </button>
+        </form>
+
+        <p className="text-white/40 text-sm text-center mt-6">
+          {mode === "login" ? "New to ECHO? " : "Already have an account? "}
+          <button
+            type="button"
+            onClick={() => { setMode(mode === "login" ? "signup" : "login"); setErrors({}); }}
+            className="text-violet-400 font-semibold hover:underline cursor-pointer"
+          >
+            {mode === "login" ? "Sign up" : "Log in"}
+          </button>
+        </p>
       </div>
-
-      {toursLoading ? (
-        <div className="space-y-4">{[1, 2].map((i) => <Skeleton key={i} className="h-24" />)}</div>
-      ) : artistMap.length === 0 ? (
-        <p className="text-white/30 text-center py-20">No artists found.</p>
-      ) : (
-        <div className="space-y-4">
-          {artistMap.map(({ artist, tours: artistTours }) => {
-            const isOpen = openArtist === artist._id;
-            return (
-              <div key={artist._id} className="bg-white/4 border border-white/10 rounded-3xl overflow-hidden hover:border-violet-500/20 transition-all duration-300">
-                {/* Collapsed Header */}
-                <button
-                  onClick={() => setOpenArtist(isOpen ? null : artist._id)}
-                  className="w-full flex items-center justify-between p-6 cursor-pointer text-left"
-                >
-                  <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 bg-gradient-to-br from-violet-600 to-rose-500 rounded-2xl flex items-center justify-center text-white font-black text-lg">
-                      {artist.name?.[0]}
-                    </div>
-                    <div>
-                      <h3 className="text-white font-bold text-lg">{artist.name}</h3>
-                      <div className="flex items-center gap-3 mt-0.5">
-                        <span className="text-rose-400 text-xs font-semibold capitalize">{artist.type}</span>
-                        <span className="text-white/30 text-xs">·</span>
-                        <span className="text-white/40 text-xs">{artist.agency}</span>
-                        {artist.debutYear && (
-                          <>
-                            <span className="text-white/30 text-xs">·</span>
-                            <span className="text-white/40 text-xs">Debut {artist.debutYear}</span>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="text-white/30 transition-transform duration-300" style={{ transform: isOpen ? "rotate(180deg)" : "rotate(0deg)" }}>
-                    <ChevronDown size={20} />
-                  </div>
-                </button>
-
-                {/* Expanded Content */}
-                <div
-                  className="overflow-hidden transition-all duration-500"
-                  style={{ maxHeight: isOpen ? "2000px" : "0px" }}
-                >
-                  <div className="px-6 pb-6 space-y-5 border-t border-white/5 pt-5">
-                    {/* Members */}
-                    {artist.type === "group" && artist.members?.length > 0 && (
-                      <div>
-                        <p className="text-white/40 text-xs uppercase tracking-widest font-semibold mb-2">Members</p>
-                        <div className="flex flex-wrap gap-2">
-                          {artist.members.map((m) => (
-                            <span key={m} className="bg-violet-600/20 border border-violet-500/30 text-violet-300 text-xs px-3 py-1 rounded-full font-medium">
-                              {m}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Description */}
-                    {artist.description && (
-                      <div>
-                        <p className="text-white/40 text-xs uppercase tracking-widest font-semibold mb-2">About</p>
-                        <p className="text-white/60 text-sm leading-relaxed">{artist.description}</p>
-                      </div>
-                    )}
-
-                    {/* Tours */}
-                    <div>
-                      <p className="text-white/40 text-xs uppercase tracking-widest font-semibold mb-3">Tours ({artistTours.length})</p>
-                      <div className="space-y-3">
-                        {artistTours.map((tour) => (
-                          <div key={tour._id} className="bg-white/4 rounded-2xl overflow-hidden border border-white/8">
-                            <button
-                              onClick={() => setOpenTour(openTour === tour._id ? null : tour._id)}
-                              className="w-full flex items-center justify-between px-5 py-4 cursor-pointer"
-                            >
-                              <div className="flex items-center gap-3">
-                                <span className="text-white font-semibold text-sm">{tour.title}</span>
-                                <span className="text-white/30 text-xs">{tour.year}</span>
-                                <Badge label={tour.status} />
-                              </div>
-                              {openTour === tour._id ? <ChevronUp size={16} className="text-white/30" /> : <ChevronDown size={16} className="text-white/30" />}
-                            </button>
-
-                            {openTour === tour._id && (
-                              <div className="px-5 pb-4 space-y-3 border-t border-white/5 pt-3">
-                                {tour.concerts?.map((c, i) => (
-                                  <div key={i} className="bg-white/4 rounded-xl p-4">
-                                    <div className="flex justify-between items-start mb-3">
-                                      <div>
-                                        <p className="text-white text-sm font-semibold">{fmt.date(c.date)}</p>
-                                        <p className="text-white/40 text-xs">{c.venue?.name}, {c.venue?.city}</p>
-                                      </div>
-                                      <Badge label={c.status} />
-                                    </div>
-                                    {c.setlist?.length > 0 && (
-                                      <div>
-                                        <p className="text-white/30 text-xs uppercase tracking-widest mb-2 flex items-center gap-1">
-                                          <Music size={10} /> Setlist
-                                        </p>
-                                        <ol className="space-y-1">
-                                          {c.setlist.map((song, si) => (
-                                            <li key={si} className="flex items-center gap-2 text-violet-300 text-xs">
-                                              <span className="text-white/20 w-4 text-right">{si + 1}.</span>
-                                              {song}
-                                            </li>
-                                          ))}
-                                        </ol>
-                                      </div>
-                                    )}
-                                  </div>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                    {/* Fan Reviews & AI Pulse */}
-{artistTours.length > 0 && (
-  <div className="pt-4 border-t border-white/5">
-    <p className="text-white/40 text-xs uppercase tracking-widest font-semibold mb-3">
-      Fan Reviews & Ratings
-    </p>
-    <ReviewsPanel
-      tourId={artistTours[0]._id}
-      artistId={artist._id}
-    />
-  </div>
-)}
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
     </div>
   );
 };
 
 // ─── LOCK SCREEN ─────────────────────────────────────────────────────────────
 
-const LockScreen = ({ setUserRole }) => (
+const LockScreen = () => (
   <div className="flex flex-col items-center justify-center min-h-[60vh] px-6 text-center">
     <div className="w-20 h-20 bg-violet-600/10 border border-violet-500/20 rounded-3xl flex items-center justify-center mb-6">
       <LockKeyhole size={36} className="text-violet-400" />
     </div>
-    <h2 className="text-2xl font-bold text-white mb-2">Manager Access Only</h2>
-    <p className="text-white/40 text-sm max-w-xs mb-8">
-      Switch to Agency Manager mode using the session switcher in the top right.
+    <h2 className="text-2xl font-bold text-white mb-2">Admin Access Only</h2>
+    <p className="text-white/40 text-sm max-w-xs">
+      Log in with an admin account to view this section.
     </p>
-    <button
-      onClick={() => setUserRole("manager")}
-      className="bg-violet-600 hover:bg-violet-500 text-white font-bold px-8 py-3 rounded-full transition-all duration-200 hover:scale-105 hover:shadow-lg hover:shadow-violet-500/30 cursor-pointer"
-    >
-      Switch to Manager
-    </button>
   </div>
 );
 
 // ─── TAB 4: MANAGER INSIGHTS ─────────────────────────────────────────────────
 
-const ManagerInsightsTab = ({ userRole, setUserRole, showToast }) => {
+const ManagerInsightsTab = ({ userRole, token, showToast }) => {
   const [analytics, setAnalytics] = useState([]);
   const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(false);
-  const axiosConfig = useMemo(() => ({ headers: { "x-user-role": userRole } }), [userRole]);
+  const axiosConfig = useMemo(() => ({ headers: { Authorization: `Bearer ${token}` } }), [token]);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -628,7 +602,7 @@ const ManagerInsightsTab = ({ userRole, setUserRole, showToast }) => {
     }
   };
 
-  if (userRole !== "manager") return <LockScreen setUserRole={setUserRole} />;
+  if (userRole !== "manager") return <LockScreen />;
 
   const totalRevenue = analytics.reduce((s, r) => s + (r.totalRevenue || 0), 0);
   const totalSold = analytics.reduce((s, r) => s + (r.totalTicketsSold || 0), 0);
@@ -761,20 +735,30 @@ const ManagerInsightsTab = ({ userRole, setUserRole, showToast }) => {
 
 // ─── TAB 5: CONTROL PANEL ────────────────────────────────────────────────────
 
-const ControlPanelTab = ({ userRole, setUserRole, showToast, tours, fetchTours, fetchArtists }) => {
-  const axiosConfig = useMemo(() => ({ headers: { "x-user-role": userRole } }), [userRole]);
+const ControlPanelTab = ({ userRole, token, showToast, tours, fetchArtists, fetchTours }) => {
+  const axiosConfig = useMemo(() => ({ headers: { Authorization: `Bearer ${token}` } }), [token]);
 
   // Add Tour form state
   const [form, setForm] = useState({ title: "", year: new Date().getFullYear(), artist: "", status: "Upcoming" });
   const [formLoading, setFormLoading] = useState(false);
+  const { artists, loading: artistsLoading, error: artistsError, refetch: refetchArtists } = useArtists();
 
   // Edit state per tour
   const [editingStatus, setEditingStatus] = useState({});
   const [confirmDelete, setConfirmDelete] = useState(null);
 
   const handleCreate = async () => {
-    if (!form.title || !form.artist) {
-      showToast("Tour title and Artist ID are required.", "error");
+    if (!form.title.trim()) {
+      showToast("Tour title is required.", "error");
+      return;
+    }
+    if (!form.artist) {
+      showToast("Please select an artist for this tour.", "error");
+      return;
+    }
+    const yearNum = Number(form.year);
+    if (!Number.isInteger(yearNum) || yearNum < 1900 || yearNum > 2100) {
+      showToast("Please enter a valid year (1900–2100).", "error");
       return;
     }
     setFormLoading(true);
@@ -814,7 +798,7 @@ const ControlPanelTab = ({ userRole, setUserRole, showToast, tours, fetchTours, 
     }
   };
 
-  if (userRole !== "manager") return <LockScreen setUserRole={setUserRole} />;
+  if (userRole !== "manager") return <LockScreen />;
 
   return (
     <div className="px-6 py-10 max-w-5xl mx-auto">
@@ -822,6 +806,9 @@ const ControlPanelTab = ({ userRole, setUserRole, showToast, tours, fetchTours, 
         <h2 className="text-3xl font-black text-white mb-1">Control Panel</h2>
         <p className="text-white/40">Full CRUD management for tours and records</p>
       </div>
+
+      {/* Add New Artist (manager only) */}
+      <ArtistForm userRole={userRole} showToast={showToast} onCreated={refetchArtists} />
 
       {/* Add New Tour */}
       <div className="bg-white/4 border border-white/10 rounded-3xl p-8 mb-8">
@@ -836,9 +823,8 @@ const ControlPanelTab = ({ userRole, setUserRole, showToast, tours, fetchTours, 
           {[
             { key: "title", label: "Tour Title", placeholder: "e.g. SYNK: PARALLEL LINE", type: "text" },
             { key: "year", label: "Year", placeholder: "2026", type: "number" },
-            { key: "artist", label: "Artist ID", placeholder: "MongoDB ObjectId of the artist", type: "text" },
           ].map(({ key, label, placeholder, type }) => (
-            <div key={key} className={key === "artist" ? "md:col-span-2" : ""}>
+            <div key={key}>
               <label className="block text-white/40 text-xs uppercase tracking-wider font-semibold mb-2">{label}</label>
               <input
                 type={type}
@@ -847,11 +833,19 @@ const ControlPanelTab = ({ userRole, setUserRole, showToast, tours, fetchTours, 
                 onChange={(e) => setForm((p) => ({ ...p, [key]: e.target.value }))}
                 className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-white/20 focus:outline-none focus:border-violet-500/50 transition-all text-sm"
               />
-              {key === "artist" && (
-                <p className="text-white/25 text-xs mt-1.5">Use the MongoDB ObjectId of the artist from your database</p>
-              )}
             </div>
           ))}
+
+          <div className="md:col-span-2">
+            <ArtistSelect
+              artists={artists}
+              loading={artistsLoading}
+              error={artistsError}
+              value={form.artist}
+              onChange={(id) => setForm((p) => ({ ...p, artist: id }))}
+              onRetry={refetchArtists}
+            />
+          </div>
 
           <div>
             <label className="block text-white/40 text-xs uppercase tracking-wider font-semibold mb-2">Status</label>
@@ -875,14 +869,16 @@ const ControlPanelTab = ({ userRole, setUserRole, showToast, tours, fetchTours, 
           {formLoading ? <><Loader2 size={15} className="animate-spin" /> Creating...</> : <><Plus size={15} /> Create Tour</>}
         </button>
       </div>
+
       <div className="mb-8">
-  <AdminCatalogPanel
-    onChanged={() => {
-      fetchTours();
-      fetchArtists?.();
-    }}
-  />
-</div>
+        <AdminCatalogPanel
+          onChanged={() => {
+            fetchTours();
+            fetchArtists?.();
+          }}
+        />
+      </div>
+
       {/* Manage Existing Tours */}
       <div className="bg-white/4 border border-white/10 rounded-3xl p-8">
         <div className="flex items-center gap-3 mb-6">
@@ -984,15 +980,25 @@ const ControlPanelTab = ({ userRole, setUserRole, showToast, tours, fetchTours, 
 // ─── ROOT APP COMPONENT ───────────────────────────────────────────────────────
 
 export default function App() {
-  const [userRole, setUserRole] = useState("customer");
+  const [token, setToken] = useState(() => localStorage.getItem("echo_token"));
+  const [currentUser, setCurrentUser] = useState(() => {
+    const saved = localStorage.getItem("echo_user");
+    return saved ? JSON.parse(saved) : null;
+  });
+  const userRole = currentUser?.role || "customer";
   const [activeTab, setActiveTab] = useState("home");
   const [tours, setTours] = useState([]);
   const [toursLoading, setToursLoading] = useState(false);
+  const [artists, setArtists] = useState([]);
   const [bookingModal, setBookingModal] = useState(null);
+  const [ticketSearch, setTicketSearch] = useState("");
   const [toasts, setToasts] = useState([]);
   const toastId = useRef(0);
 
-  const axiosConfig = useMemo(() => ({ headers: { "x-user-role": userRole } }), [userRole]);
+  const axiosConfig = useMemo(
+    () => ({ headers: token ? { Authorization: `Bearer ${token}` } : {} }),
+    [token]
+  );
 
   const showToast = useCallback((message, type = "success") => {
     const id = ++toastId.current;
@@ -1003,6 +1009,23 @@ export default function App() {
   const dismissToast = useCallback((id) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
+
+  const handleAuthSuccess = (newToken, user) => {
+    localStorage.setItem("echo_token", newToken);
+    localStorage.setItem("echo_user", JSON.stringify(user));
+    setToken(newToken);
+    setCurrentUser(user);
+    setActiveTab("home");
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem("echo_token");
+    localStorage.removeItem("echo_user");
+    setToken(null);
+    setCurrentUser(null);
+    setActiveTab("home");
+    showToast("You have logged out.", "success");
+  };
 
   const fetchTours = useCallback(async () => {
     setToursLoading(true);
@@ -1016,31 +1039,37 @@ export default function App() {
     }
   }, [axiosConfig, showToast]);
 
-  useEffect(() => { fetchTours(); }, [fetchTours]);
-  const [artists, setArtists] = useState([]);
+  const fetchArtists = useCallback(async () => {
+    try {
+      const res = await axios.get(`${BASE_URL}/api/admin/artists`, axiosConfig);
+      setArtists(res.data?.data || res.data || []);
+    } catch {
+      setArtists([]);
+    }
+  }, [axiosConfig]);
 
-const fetchArtists = useCallback(async () => {
-  try {
-    const res = await axios.get(`${BASE_URL}/api/admin/artists`, {
-      headers: { "x-user-role": "manager" },
-    });
-    setArtists(res.data || []);
-  } catch {
-    setArtists([]);
-  }
-}, []);
+  useEffect(() => {
+    fetchTours();
+    fetchArtists();
+  }, [fetchTours, fetchArtists]);
 
-useEffect(() => {
-  fetchTours();
-  fetchArtists();
-}, [fetchTours, fetchArtists]);
+  // Used by the Showcase module: jump to the Ticket Office pre-filtered to a tour.
+  const goToTickets = useCallback((query = "") => {
+    setTicketSearch(query);
+    setActiveTab("tickets");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
 
   const TABS = [
-    { id: "home",     label: "Home",             icon: Sparkles  },
-    { id: "tickets",  label: "Ticket Office",    icon: Ticket    },
-    { id: "artists",  label: "Artist Hub",       icon: Mic2      },
-    { id: "insights", label: "Manager Insights", icon: BarChart3 },
-    { id: "panel",    label: "Control Panel",    icon: Settings  },
+    { id: "home",     label: "Home",          icon: Sparkles },
+    { id: "tickets",  label: "Ticket Office", icon: Ticket   },
+    { id: "artists",  label: "Artist Hub",    icon: Mic2     },
+    ...(userRole === "manager"
+      ? [
+          { id: "insights", label: "Manager Insights", icon: BarChart3 },
+          { id: "panel",    label: "Control Panel",    icon: Settings  },
+        ]
+      : []),
   ];
 
   return (
@@ -1084,29 +1113,32 @@ useEffect(() => {
               <span className="text-white/20 text-xs font-medium hidden sm:block">WORLD TOUR MGMT</span>
             </div>
 
-            {/* Session Switcher */}
+            {/* Session Area */}
             <div className="flex items-center gap-3">
-              <div className="relative">
-                <select
-                  value={userRole}
-                  onChange={(e) => setUserRole(e.target.value)}
-                  className="appearance-none bg-white/8 hover:bg-white/12 border border-white/12 text-white text-sm font-medium pl-9 pr-8 py-2 rounded-full focus:outline-none focus:border-violet-500/50 transition-all cursor-pointer"
-                  style={{ background: "rgba(255,255,255,0.06)" }}
+              {currentUser ? (
+                <>
+                  <div className="flex items-center gap-2 bg-white/6 border border-white/10 rounded-full px-3 py-1.5">
+                    {userRole === "manager"
+                      ? <ShieldCheck size={14} className="text-emerald-400" />
+                      : <User size={14} className="text-violet-400" />}
+                    <span className="text-white text-sm font-medium">{currentUser.username}</span>
+                    <span className="text-white/40 text-xs">{userRole === "manager" ? "Admin" : "Fan"}</span>
+                  </div>
+                  <button
+                    onClick={handleLogout}
+                    className="flex items-center gap-1 text-white/50 hover:text-white text-sm cursor-pointer"
+                  >
+                    <LogOut size={14} /> Log out
+                  </button>
+                </>
+              ) : (
+                <button
+                  onClick={() => setActiveTab("auth")}
+                  className="bg-violet-600 hover:bg-violet-500 text-white text-sm font-semibold px-4 py-1.5 rounded-full cursor-pointer"
                 >
-                  <option value="customer">Fan Mode</option>
-                  <option value="manager">Agency Manager</option>
-                </select>
-                <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none">
-                  {userRole === "manager"
-                    ? <ShieldCheck size={14} className="text-emerald-400" />
-                    : <User size={14} className="text-violet-400" />
-                  }
-                </div>
-                <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
-                  <ChevronDown size={12} className="text-white/40" />
-                </div>
-              </div>
-              <div className={`w-2 h-2 rounded-full ${userRole === "manager" ? "bg-emerald-400 shadow-lg shadow-emerald-400/50" : "bg-violet-400 shadow-lg shadow-violet-400/50"}`} />
+                  Log In
+                </button>
+              )}
             </div>
           </div>
 
@@ -1115,7 +1147,7 @@ useEffect(() => {
             {TABS.map(({ id, label, icon: Icon }) => (
               <button
                 key={id}
-                onClick={() => setActiveTab(id)}
+                onClick={() => { setTicketSearch(""); setActiveTab(id); }}
                 className={`flex items-center gap-2 px-5 py-3.5 text-sm font-semibold whitespace-nowrap transition-all duration-200 cursor-pointer border-b-2 ${
                   activeTab === id
                     ? "text-violet-400 border-violet-400"
@@ -1131,6 +1163,9 @@ useEffect(() => {
 
         {/* ── MAIN CONTENT ── */}
         <main style={{ paddingTop: "112px" }}>
+          {activeTab === "auth" && (
+            <AuthScreen onAuthSuccess={handleAuthSuccess} showToast={showToast} />
+          )}
           {activeTab === "home" && (
             <HomeTab
               tours={tours}
@@ -1146,22 +1181,30 @@ useEffect(() => {
               userRole={userRole}
               showToast={showToast}
               setBookingModal={setBookingModal}
+              initialSearch={ticketSearch}
             />
           )}
           {activeTab === "artists" && (
-            <ArtistHubTab tours={tours} artists={artists} toursLoading={toursLoading} />
+            <ArtistHubTab
+              tours={tours}
+              artists={artists}
+              toursLoading={toursLoading}
+              userRole={userRole}
+              setActiveTab={setActiveTab}
+              goToTickets={goToTickets}
+            />
           )}
           {activeTab === "insights" && (
             <ManagerInsightsTab
               userRole={userRole}
-              setUserRole={setUserRole}
+              token={token}
               showToast={showToast}
             />
           )}
           {activeTab === "panel" && (
             <ControlPanelTab
               userRole={userRole}
-              setUserRole={setUserRole}
+              token={token}
               showToast={showToast}
               tours={tours}
               fetchTours={fetchTours}
@@ -1174,12 +1217,15 @@ useEffect(() => {
         {bookingModal && (
           <BookingModal
             data={bookingModal}
-            userRole={userRole}
+            currentUser={currentUser}
+            token={token}
             onClose={() => setBookingModal(null)}
             showToast={showToast}
             onSuccess={fetchTours}
+            onLoginRequest={() => { setBookingModal(null); setActiveTab("auth"); }}
           />
         )}
+
         {/* ── SITE-WIDE AI CONCIERGE ── */}
         <AiConciergeDrawer
           routeContext={activeTab}

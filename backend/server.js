@@ -8,6 +8,8 @@ require('dotenv').config();
 // ── Route file imports ────────────────────────
 const tourRoutes = require('./routes/tours');
 const adminRoutes = require('./routes/admin');
+const artistRoutes = require('./routes/artists');
+const authRoutes = require('./routes/auth');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -26,7 +28,7 @@ const aiLimiter = rateLimit({ windowMs: 60 * 1000, max: 20 });
 app.use(cors({
   origin: ['http://localhost:3000', 'http://127.0.0.1:3000'],
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
-  allowedHeaders: ['Content-Type', 'x-user-role']  // x-user-role must be explicitly allowed
+    allowedHeaders: ['Content-Type', 'Authorization'] // x-user-role must be explicitly allowed
 }));
 
 // Parse incoming JSON request bodies
@@ -59,6 +61,8 @@ app.use('/api/tours', tourRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/reviews', require('./routes/reviews'));
 app.use('/api/ai', aiLimiter, require('./routes/ai'));
+app.use('/api/artists', artistRoutes);
+app.use('/api/auth', authRoutes);
 
 // ─────────────────────────────────────────────
 // HEALTH CHECK ROUTE
@@ -107,5 +111,6 @@ app.listen(PORT, () => {
   console.log(`📡 ECHO API listening on port ${PORT}`);
   console.log(`   Health check → http://localhost:${PORT}/api/health`);
   console.log(`   Tours        → http://localhost:${PORT}/api/tours`);
+  console.log(`   Artists      → http://localhost:${PORT}/api/artists`);
   console.log(`   Admin        → http://localhost:${PORT}/api/admin/analytics`);
 });
