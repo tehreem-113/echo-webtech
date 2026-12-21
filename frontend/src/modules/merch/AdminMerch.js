@@ -4,9 +4,13 @@ import { API_BASE, inputClass, Skeleton } from "../showcase/ui";
 import useArtists from "../showcase/useArtists";
 import { CATEGORIES, money, authHeader, errorText } from "./shared";
 
+const SIZE_PRESETS = ["XS", "S", "M", "L", "XL", "XXL"];
+const MAX_SIZES = 20;
+const MAX_STOCK = 1000000;
+
 const EMPTY = {
   name: "", artist: "", category: "Apparel", price: "", stock: "0",
-  sizes: "", imageUrl: "", description: "", active: true,
+  sizeRows: [], imageUrl: "", description: "", active: true,
 };
 
 const selectClass = `${inputClass} [&>option]:bg-zinc-900`;
@@ -17,6 +21,7 @@ export default function AdminMerch({ token, showToast }) {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
   const [form, setForm] = useState(EMPTY);
+  const [sizeInput, setSizeInput] = useState("");
   const [editing, setEditing] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -49,18 +54,20 @@ export default function AdminMerch({ token, showToast }) {
 
   const reset = () => {
     setForm(EMPTY);
+    setSizeInput("");
     setEditing(null);
   };
 
   const startEdit = (item) => {
     setEditing(item);
+    setSizeInput("");
     setForm({
       name: item.name,
       artist: item.artist?._id || "",
       category: item.category,
       price: String(item.price),
       stock: String(item.stock),
-      sizes: item.sizes.join(", "),
+      sizeRows: item.sizeStock.map((r) => ({ size: r.size, stock: String(r.stock) })),
       imageUrl: item.imageUrl || "",
       description: item.description || "",
       active: item.active,
@@ -68,17 +75,64 @@ export default function AdminMerch({ token, showToast }) {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  // ── per-size rows ──
+  const addSize = (raw) => {
+    const size = raw.trim();
+    if (!size) return;
+    if (size.length > 20) return showToast("A size can be at most 20 characters.", "error");
+    if (form.sizeRows.some((r) => r.size.toLowerCase() === size.toLowerCase())) {
+      return showToast(`Size ${size} is already added.`, "error");
+    }
+    if (form.sizeRows.length >= MAX_SIZES) return showToast(`A maximum of ${MAX_SIZES} sizes is allowed.`, "error");
+    setForm({ ...form, sizeRows: [...form.sizeRows, { size, stock: "0" }] });
+    setSizeInput("");
+  };
+
+  const setRowStock = (index, value) =>
+    setForm({
+      ...form,
+      sizeRows: form.sizeRows.map((r, i) => (i === index ? { ...r, stock: value } : r)),
+    });
+
+  const removeRow = (index) =>
+    setForm({ ...form, sizeRows: form.sizeRows.filter((_, i) => i !== index) });
+
+  const sizedTotal = form.sizeRows.reduce((sum, r) => sum + (Number(r.stock) || 0), 0);
+
   const save = async (e) => {
     e.preventDefault();
+    const { sizeRows, ...rest } = form;
+    const hasSizes = sizeRows.length > 0;
+
+    if (hasSizes) {
+      const bad = sizeRows.find((r) => !/^\d+$/.test(String(r.stock).trim()) || Number(r.stock) > MAX_STOCK);
+      if (bad) return showToast(`Stock for size ${bad.size} must be a whole number of 0 or more.`, "error");
+    }
+
     setSaving(true);
-    const body = {
-      ...form,
-      price: Number(form.price),
-      stock: Number(form.stock),
-      sizes: form.sizes.split(",").map((s) => s.trim()).filter(Boolean),
-    };
-    // Leave stock alone on edit unless changed, so recent sales are not overwritten.
-    if (editing && form.stock === String(editing.stock)) delete body.stock;
+    const body = { ...rest, price: Number(rest.price) };
+    const rows = sizeRows.map((r) => ({ size: r.size, stock: Number(r.stock) }));
+
+    if (hasSizes) {
+      delete body.stock;
+      // Only send the per-size stock when it was changed, so sales made while the form
+      // was open are not overwritten by stale numbers.
+      const unchanged =
+        editing &&
+        editing.sizeStock.length === rows.length &&
+        editing.sizeStock.every((r, i) => r.size === rows[i].size && r.stock === rows[i].stock);
+      if (!unchanged) body.sizeStock = rows;
+    } else {
+      body.stock = Number(rest.stock);
+      if (editing && editing.sizes.length > 0) {
+        // All sizes were removed: the product becomes a one-size product.
+        body.sizes = [];
+        body.sizeStock = [];
+      } else if (editing && rest.stock === String(editing.stock)) {
+        delete body.stock;
+      }
+    }
+
     try {
       if (editing) {
         await axios.patch(`${API_BASE}/api/admin/merch/${editing._id}`, body, authHeader(token));
@@ -124,9 +178,86 @@ export default function AdminMerch({ token, showToast }) {
             {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
           <input {...field("price")} required type="number" min="0" max="100000" step="0.01" placeholder="Price (USD)" className={inputClass} />
-          <input {...field("stock")} required type="number" min="0" max="1000000" step="1" placeholder="Stock" className={inputClass} />
-          <input {...field("sizes")} placeholder="Sizes, e.g. S, M, L (blank if none)" className={inputClass} />
+          {form.sizeRows.length === 0 && (
+            <input {...field("stock")} required type="number" min="0" max={MAX_STOCK} step="1" placeholder="Stock (one-size product)" className={inputClass} />
+          )}
         </div>
+
+        <div className="rounded-2xl border border-white/10 p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <p className="text-sm font-semibold">Sizes and stock</p>
+            {form.sizeRows.length > 0 && <p className="text-xs text-white/40">Total in stock: {sizedTotal}</p>}
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            {SIZE_PRESETS.filter((p) => !form.sizeRows.some((r) => r.size.toLowerCase() === p.toLowerCase())).map((p) => (
+              <button
+                key={p}
+                type="button"
+                onClick={() => addSize(p)}
+                className="px-3 py-1 rounded-lg border border-white/10 text-xs text-white/60 hover:border-violet-500/50 cursor-pointer"
+              >
+                + {p}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex gap-2">
+            <input
+              aria-label="New size name"
+              value={sizeInput}
+              maxLength={20}
+              placeholder="Custom size, e.g. 3XL"
+              onChange={(e) => setSizeInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addSize(sizeInput);
+                }
+              }}
+              className={inputClass}
+            />
+            <button
+              type="button"
+              onClick={() => addSize(sizeInput)}
+              className="rounded-xl bg-white/10 hover:bg-white/15 px-4 text-sm font-semibold cursor-pointer"
+            >
+              Add
+            </button>
+          </div>
+
+          {form.sizeRows.length === 0 ? (
+            <p className="text-xs text-white/40">No sizes added: this is a one-size product and uses the Stock field above.</p>
+          ) : (
+            <div className="space-y-2">
+              {form.sizeRows.map((r, i) => (
+                <div key={r.size} className="flex items-center gap-3">
+                  <span className="w-16 text-sm font-semibold">{r.size}</span>
+                  <input
+                    aria-label={`Stock for size ${r.size}`}
+                    type="number"
+                    min="0"
+                    max={MAX_STOCK}
+                    step="1"
+                    required
+                    value={r.stock}
+                    onChange={(e) => setRowStock(i, e.target.value)}
+                    className={`${inputClass} !w-32`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => removeRow(i)}
+                    aria-label={`Remove size ${r.size}`}
+                    className="text-xs text-rose-400 cursor-pointer"
+                  >
+                    Remove
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
         <input {...field("imageUrl")} type="url" maxLength={500} placeholder="Image URL (https://...)" className={inputClass} />
         <textarea {...field("description")} rows={3} maxLength={1000} placeholder="Description" className={inputClass} />
         {artistError && <p className="text-sm text-red-400">{artistError}</p>}
@@ -160,6 +291,15 @@ export default function AdminMerch({ token, showToast }) {
             <p className="text-xs text-white/40">
               {[item.artist?.name, item.category, `${item.stock} in stock`].filter(Boolean).join(", ")}
             </p>
+            {item.sizeStock.length > 0 && (
+              <p className="flex flex-wrap gap-x-3 text-xs text-white/50 mt-1">
+                {item.sizeStock.map((r) => (
+                  <span key={r.size} className={r.stock < 1 ? "text-rose-400" : r.stock <= 3 ? "text-amber-300" : ""}>
+                    {r.size}: {r.stock}
+                  </span>
+                ))}
+              </p>
+            )}
           </div>
           <span className="font-bold">{money(item.price)}</span>
           <span className={`text-xs ${item.active ? "text-emerald-400" : "text-rose-400"}`}>

@@ -36,12 +36,47 @@ const parsePaging = (query, { defaultLimit = 20, maxLimit = 50 } = {}) => {
   return { page, limit, skip: (page - 1) * limit };
 };
 
-// Old documents have no sizes/active fields; give every API consumer a stable shape.
-const normalizeMerch = (item) => ({
-  ...item,
-  sizes: Array.isArray(item.sizes) ? item.sizes : [],
-  active: item.active !== false
-});
+// ── Per-size stock helpers ───────────────────────────────────────
+// Effective per-size stock for a product (plain object or document).
+//   - no sizes            -> []
+//   - sizeStock saved     -> saved values, ordered like `sizes`
+//   - legacy (sizes only) -> the old shared stock split evenly across the sizes
+const resolveSizeStock = (item) => {
+  const sizes = Array.isArray(item.sizes) ? item.sizes : [];
+  if (sizes.length === 0) return [];
+
+  const saved = Array.isArray(item.sizeStock) ? item.sizeStock : [];
+  if (saved.length > 0) {
+    const bySize = new Map(saved.map((r) => [r.size, r.stock]));
+    return sizes.map((size) => ({ size, stock: Math.max(0, Math.floor(Number(bySize.get(size)) || 0)) }));
+  }
+
+  const total = Math.max(0, Math.floor(Number(item.stock) || 0));
+  const base = Math.floor(total / sizes.length);
+  const extra = total % sizes.length;
+  return sizes.map((size, i) => ({ size, stock: base + (i < extra ? 1 : 0) }));
+};
+
+// True for older products that have sizes but were never given per-size stock.
+const needsSizeStockInit = (item) =>
+  Array.isArray(item.sizes) && item.sizes.length > 0 &&
+  !(Array.isArray(item.sizeStock) && item.sizeStock.length > 0);
+
+const sumSizeStock = (rows) => rows.reduce((sum, r) => sum + r.stock, 0);
+
+// Old documents have no sizes/sizeStock/active fields; give every API consumer a stable shape.
+// For sized products `stock` is always the total of the per-size stock.
+const normalizeMerch = (item) => {
+  const sizes = Array.isArray(item.sizes) ? item.sizes : [];
+  const sizeStock = resolveSizeStock({ ...item, sizes });
+  return {
+    ...item,
+    sizes,
+    sizeStock,
+    stock: sizes.length > 0 ? sumSizeStock(sizeStock) : (Number(item.stock) || 0),
+    active: item.active !== false
+  };
+};
 
 // ── Mongo error classification ───────────────────────────────────
 const isDuplicateKeyError = (err, field) =>
@@ -103,5 +138,6 @@ function sendError(res, err, label) {
 module.exports = {
   ORDER_STATUSES, PAYMENT_STATUSES, ORDER_TRANSITIONS,
   ApiError, isObjectId, escapeRegex, queryString, toCents, fromCents, parsePaging,
-  normalizeMerch, isDuplicateKeyError, isTransactionUnsupported, runInTransaction, sendError
+  normalizeMerch, resolveSizeStock, needsSizeStockInit, sumSizeStock,
+  isDuplicateKeyError, isTransactionUnsupported, runInTransaction, sendError
 };

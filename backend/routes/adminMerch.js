@@ -7,7 +7,8 @@ const Artist = require('../models/Artist');
 const Tour = require('../models/Tour');
 const { requireAuth, requireManager } = require('../middleware/auth');
 const {
-  ApiError, isObjectId, escapeRegex, queryString, normalizeMerch, runInTransaction, sendError
+  ApiError, isObjectId, escapeRegex, queryString, normalizeMerch,
+  resolveSizeStock, sumSizeStock, runInTransaction, sendError
 } = require('../utils/merchUtils');
 
 // Explicit guards for every route in this file (does not rely on /api/admin's router).
@@ -19,10 +20,16 @@ const MAX_STOCK = 1000000;
 
 // ─────────────────────────────────────────────
 // Body validation. ONLY these keys are ever read from the request:
-//   name, artist, tour, category, price, stock, sizes, description, imageUrl, active
+//   name, artist, tour, category, price, stock, sizes, sizeStock, description, imageUrl, active
 // plus the helper flag aiDescription (see below). _id, createdAt, updatedAt and
 // aiGenerated can never be set directly by a client.
 // partial=true (PATCH) validates only the keys that were sent.
+//
+// Stock rules for products with sizes:
+//   sizeStock: [{ size, stock }]  -> the source of truth. `sizes` and the total `stock`
+//                                    are derived from it (any sizes/stock sent are ignored).
+//   sizes only (legacy clients)   -> existing per-size stock is kept, new sizes start at 0.
+//   stock only / sizes + stock    -> the number is split evenly across the sizes.
 // ─────────────────────────────────────────────
 function parseMerchBody(body, { partial }) {
   const b = body && typeof body === 'object' && !Array.isArray(body) ? body : {};
@@ -99,6 +106,43 @@ function parseMerchBody(body, { partial }) {
     }
   }
 
+  if (has('sizeStock')) {
+    if (!Array.isArray(b.sizeStock)) {
+      errors.push('sizeStock must be an array of { size, stock } rows.');
+    } else if (b.sizeStock.length > MAX_SIZES) {
+      errors.push(`A maximum of ${MAX_SIZES} sizes is allowed.`);
+    } else {
+      const errorsBefore = errors.length;
+      const seen = new Set();
+      const rows = [];
+      b.sizeStock.forEach((r, i) => {
+        const row = r && typeof r === 'object' && !Array.isArray(r) ? r : {};
+        const size = typeof row.size === 'string' ? row.size.trim() : '';
+        const raw = row.stock;
+        const stock = typeof raw === 'number' || (typeof raw === 'string' && raw.trim() !== '') ? Number(raw) : NaN;
+
+        if (!size) { errors.push(`sizeStock[${i}].size is required.`); return; }
+        if (size.length > 20) { errors.push(`sizeStock[${i}].size must be 20 characters or fewer.`); return; }
+        if (!Number.isInteger(stock) || stock < 0) { errors.push(`Stock for size "${size}" must be a whole number of 0 or more.`); return; }
+        if (stock > MAX_STOCK) { errors.push(`Stock for size "${size}" cannot exceed ${MAX_STOCK}.`); return; }
+        const key = size.toLowerCase();
+        if (seen.has(key)) { errors.push(`Size "${size}" is listed more than once.`); return; }
+        seen.add(key);
+        rows.push({ size, stock });
+      });
+
+      if (errors.length === errorsBefore) {
+        // An empty list together with a non-empty `sizes` list is the legacy path, not a reset.
+        const legacySizesSent = Array.isArray(data.sizes) && data.sizes.length > 0;
+        if (rows.length > 0 || !legacySizesSent) {
+          data.sizeStock = rows;
+          data.sizes = rows.map((r) => r.size);
+          if (rows.length > 0) data.stock = sumSizeStock(rows);
+        }
+      }
+    }
+  }
+
   if (has('active')) {
     if (typeof b.active !== 'boolean') errors.push('active must be true or false.');
     else data.active = b.active;
@@ -113,6 +157,40 @@ function parseMerchBody(body, { partial }) {
   });
 
   return { data, errors, aiDescription: b.aiDescription === true };
+}
+
+// Makes sizes, sizeStock and the total stock consistent for the legacy request shapes
+// (sizes only, stock only, sizes + stock). `existing` is null when creating a product.
+// Requests that sent sizeStock are already consistent and are left untouched.
+function resolveStockFields(data, existing) {
+  if (data.sizeStock !== undefined) return;
+
+  const sentSizes = data.sizes !== undefined;
+  const sentStock = data.stock !== undefined;
+  if (!sentSizes && !sentStock) return;
+
+  const base = existing
+    ? normalizeMerch(existing)
+    : { sizes: [], sizeStock: [], stock: 0 };
+  const sizes = sentSizes ? data.sizes : base.sizes;
+
+  if (sizes.length === 0) {
+    data.sizes = [];
+    data.sizeStock = [];
+    data.stock = sentStock ? data.stock : base.stock;
+    return;
+  }
+
+  let rows;
+  if (sentStock) {
+    rows = resolveSizeStock({ sizes, stock: data.stock });
+  } else {
+    const previous = new Map(base.sizeStock.map((r) => [r.size, r.stock]));
+    rows = sizes.map((size) => ({ size, stock: previous.get(size) || 0 }));
+  }
+  data.sizes = sizes;
+  data.sizeStock = rows;
+  data.stock = sumSizeStock(rows);
 }
 
 // Confirms that a supplied artist / tour id really exists.
@@ -162,6 +240,8 @@ router.post('/', async (req, res) => {
     if (errors.length === 0) await checkReferences(data, errors);
     if (errors.length > 0) throw new ApiError(400, errors.join(' '), errors);
 
+    resolveStockFields(data, null);
+
     data.aiGenerated = aiDescription && !!data.description;
     const created = await MerchItem.create(data);
     const item = await withRefs(MerchItem.findById(created._id)).lean();
@@ -185,8 +265,10 @@ router.patch('/:id', async (req, res) => {
     if (errors.length === 0) await checkReferences(data, errors);
     if (errors.length > 0) throw new ApiError(400, errors.join(' '), errors);
 
-    const existing = await MerchItem.findById(req.params.id).select('description').lean();
+    const existing = await MerchItem.findById(req.params.id).select('description sizes sizeStock stock').lean();
     if (!existing) throw new ApiError(404, 'Merchandise item not found.');
+
+    resolveStockFields(data, existing);
 
     if (data.description !== undefined && data.description !== (existing.description || '')) {
       data.aiGenerated = aiDescription && data.description.length > 0;

@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import axios from "axios";
 import { X, ShoppingBag } from "lucide-react";
 import { API_BASE, inputClass, Skeleton } from "../showcase/ui";
-import { CATEGORIES, money, errorText } from "./shared";
+import { CATEGORIES, MAX_LINE_QTY, money, errorText, stockForSize } from "./shared";
 
 const selectClass = `${inputClass} [&>option]:bg-zinc-900`;
 
@@ -22,17 +22,41 @@ const ProductImage = ({ src, alt }) => {
 const ProductModal = ({ product, cart, canBuy, showToast, onClose }) => {
   const [size, setSize] = useState("");
   const [quantity, setQuantity] = useState(1);
-  const soldOut = product.stock < 1;
+
   const needsSize = product.sizes.length > 0;
+  const soldOut = product.stock < 1;
+
+  // Stock of the selected size (or of the product when it has no sizes).
+  // null = a size has to be chosen first.
+  const sizeStock = needsSize ? (size ? stockForSize(product, size) : null) : product.stock;
+  const inCart = cart.items
+    .filter((l) => l.id === product._id && l.size === size)
+    .reduce((sum, l) => sum + l.quantity, 0);
+  const remaining = sizeStock === null ? 0 : Math.max(0, Math.min(MAX_LINE_QTY, sizeStock) - inCart);
+  const qty = Math.min(quantity, Math.max(1, remaining));
+
+  const chooseSize = (s) => {
+    setSize(s);
+    setQuantity(1);
+  };
 
   const handleAdd = () => {
     if (needsSize && !size) return showToast("Choose a size first.", "error");
-    if (!cart.add(product, size, quantity)) {
+    if (remaining < 1) {
+      return showToast("No more of this size can be added (check stock and the 10 per item limit).", "error");
+    }
+    if (!cart.add(product, size, qty)) {
       return showToast("Cart limit reached: check available stock (max 10 per item).", "error");
     }
-    showToast(`${product.name} added to cart.`);
+    showToast(`${product.name}${size ? ` (${size})` : ""} added to cart.`);
     onClose();
   };
+
+  let stockText;
+  if (soldOut) stockText = "Sold out";
+  else if (needsSize && !size) stockText = `${product.stock} in stock across all sizes. Choose a size to see its availability.`;
+  else if (sizeStock < 1) stockText = `Size ${size} is sold out`;
+  else stockText = `${sizeStock} in stock${needsSize ? ` in size ${size}` : ""}`;
 
   return (
     <div className="fixed inset-0 z-[60] bg-black/80 flex items-center justify-center p-4" onClick={onClose}>
@@ -57,44 +81,63 @@ const ProductModal = ({ product, cart, canBuy, showToast, onClose }) => {
           </div>
           <p className="text-2xl font-bold text-violet-300">{money(product.price)}</p>
           {product.description && <p className="text-sm text-white/60">{product.description}</p>}
-          <p className="text-xs text-white/40">{soldOut ? "Sold out" : `${product.stock} in stock`}</p>
+          <p className="text-xs text-white/40">{stockText}</p>
 
           {needsSize && (
             <div className="flex flex-wrap gap-2">
-              {product.sizes.map((s) => (
-                <button
-                  key={s}
-                  onClick={() => setSize(s)}
-                  aria-pressed={size === s}
-                  className={`px-4 py-2 rounded-xl border text-sm cursor-pointer ${
-                    size === s ? "bg-violet-600 border-violet-500" : "border-white/10 text-white/60"
-                  }`}
-                >
-                  {s}
-                </button>
-              ))}
+              {product.sizes.map((s) => {
+                const left = stockForSize(product, s);
+                const out = left < 1;
+                return (
+                  <button
+                    key={s}
+                    onClick={() => chooseSize(s)}
+                    disabled={out}
+                    aria-pressed={size === s}
+                    aria-label={out ? `${s}, sold out` : `${s}, ${left} left`}
+                    className={`px-4 py-2 rounded-xl border text-sm text-center ${
+                      out
+                        ? "border-white/5 text-white/20 cursor-not-allowed"
+                        : size === s
+                        ? "bg-violet-600 border-violet-500 cursor-pointer"
+                        : "border-white/10 text-white/60 cursor-pointer"
+                    }`}
+                  >
+                    <span className={out ? "line-through" : ""}>{s}</span>
+                    {out && <span className="block text-[10px] text-rose-400/80">Sold out</span>}
+                    {!out && left <= 5 && <span className="block text-[10px] text-amber-300">{left} left</span>}
+                  </button>
+                );
+              })}
             </div>
           )}
 
           {canBuy && !soldOut && (
-            <div className="flex gap-3">
-              <select
-                aria-label="Quantity"
-                value={quantity}
-                onChange={(e) => setQuantity(Number(e.target.value))}
-                className={`${selectClass} !w-24`}
-              >
-                {Array.from({ length: Math.min(10, product.stock) }, (_, i) => i + 1).map((n) => (
-                  <option key={n} value={n}>{n}</option>
-                ))}
-              </select>
-              <button
-                onClick={handleAdd}
-                className="flex-1 rounded-xl bg-violet-600 hover:bg-violet-500 font-bold text-sm cursor-pointer"
-              >
-                Add to cart
-              </button>
-            </div>
+            <>
+              {size && sizeStock > 0 && remaining < 1 && (
+                <p className="text-xs text-amber-300">You already have the maximum available of this size in your cart.</p>
+              )}
+              <div className="flex gap-3">
+                <select
+                  aria-label="Quantity"
+                  value={qty}
+                  onChange={(e) => setQuantity(Number(e.target.value))}
+                  disabled={remaining < 1}
+                  className={`${selectClass} !w-24`}
+                >
+                  {Array.from({ length: Math.max(1, remaining) }, (_, i) => i + 1).map((n) => (
+                    <option key={n} value={n}>{n}</option>
+                  ))}
+                </select>
+                <button
+                  onClick={handleAdd}
+                  disabled={!!size && remaining < 1}
+                  className="flex-1 rounded-xl bg-violet-600 hover:bg-violet-500 font-bold text-sm cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  Add to cart
+                </button>
+              </div>
+            </>
           )}
         </div>
       </div>
@@ -179,6 +222,13 @@ export default function MerchStore({ cart, userRole, showToast }) {
                 <p className="font-semibold text-sm">{p.name}</p>
                 <p className="text-xs text-white/40">{p.artist?.name || p.category}</p>
                 <p className="font-bold text-violet-300">{money(p.price)}</p>
+                {p.sizes.length > 0 && p.stock > 0 && (
+                  <p className="flex flex-wrap gap-x-2 text-xs text-white/50">
+                    {p.sizes.map((s) => (
+                      <span key={s} className={stockForSize(p, s) < 1 ? "line-through text-white/20" : ""}>{s}</span>
+                    ))}
+                  </p>
+                )}
                 {p.stock < 1 && <p className="text-xs text-rose-400">Sold out</p>}
               </div>
             </button>

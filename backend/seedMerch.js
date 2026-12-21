@@ -14,8 +14,8 @@ const MerchItem = require('./models/MerchItem');
 const Artist = require('./models/Artist');
 
 const PRODUCTS = [
-  { name: 'SYNK Tour Tee',          artistName: 'AESPA', category: 'Apparel',    price: 35,    stock: 40, sizes: ['S', 'M', 'L', 'XL'], description: 'Soft cotton tee printed with the SYNK: PARALLEL LINE tour artwork.' },
-  { name: 'Parallel Line Hoodie',   artistName: 'AESPA', category: 'Apparel',    price: 68.5,  stock: 25, sizes: ['M', 'L', 'XL'],      description: 'Heavyweight black hoodie with embroidered tour mark.' },
+  { name: 'SYNK Tour Tee',          artistName: 'AESPA', category: 'Apparel',    price: 35,    sizeStock: [{ size: 'S', stock: 5 }, { size: 'M', stock: 10 }, { size: 'L', stock: 8 }, { size: 'XL', stock: 3 }], description: 'Soft cotton tee printed with the SYNK: PARALLEL LINE tour artwork.' },
+  { name: 'Parallel Line Hoodie',   artistName: 'AESPA', category: 'Apparel',    price: 68.5,  sizeStock: [{ size: 'M', stock: 10 }, { size: 'L', stock: 10 }, { size: 'XL', stock: 5 }], description: 'Heavyweight black hoodie with embroidered tour mark.' },
   { name: 'AESPA Official Lightstick', artistName: 'AESPA', category: 'Lightstick', price: 49.99, stock: 60, sizes: [],               description: 'Official lightstick with synced concert lighting modes.' },
   { name: 'Supernova Photo Album',  artistName: 'AESPA', category: 'Album',      price: 28,    stock: 100, sizes: [],                  description: 'Photobook edition with photocards and a folded poster.' },
   { name: 'IU Palette Album',       artistName: 'IU',    category: 'Album',      price: 24.5,  stock: 80, sizes: [],                   description: 'Collector edition of the Palette album with lyric booklet.' },

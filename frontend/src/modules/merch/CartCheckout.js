@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import axios from "axios";
 import { Trash2, Minus, Plus, CheckCircle } from "lucide-react";
 import { API_BASE, inputClass } from "../showcase/ui";
-import { money, authHeader, errorText, maxQty, MAX_LINE_QTY } from "./shared";
+import { money, authHeader, errorText, maxQty, MAX_LINE_QTY, stockForSize } from "./shared";
 
 const FIELDS = [
   ["name", "Full name", 100],
@@ -14,21 +14,21 @@ const FIELDS = [
 
 const newRequestId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
-// Applies current price, stock and availability to the saved cart lines.
+// Applies current price, size-specific stock and availability to the saved cart lines.
+// Each size has its own stock, so lines of the same product no longer share a limit.
+// Older saved carts (which stored the product's shared stock) are corrected here.
 const reconcile = (lines, products) => {
   const byId = new Map(products.map((p) => [p._id, p]));
-  const used = new Map();
   const next = [];
   lines.forEach((l) => {
     const p = byId.get(l.id);
     if (!p) return;
     const sizeOk = p.sizes.length ? p.sizes.includes(l.size) : !l.size;
     if (!sizeOk) return;
-    const taken = used.get(l.id) || 0;
-    const quantity = Math.min(l.quantity, p.stock - taken, MAX_LINE_QTY);
+    const stock = stockForSize(p, l.size);
+    const quantity = Math.min(l.quantity, stock, MAX_LINE_QTY);
     if (quantity < 1) return;
-    used.set(l.id, taken + quantity);
-    next.push({ ...l, name: p.name, price: p.price, stock: p.stock, imageUrl: p.imageUrl || "", quantity });
+    next.push({ ...l, name: p.name, price: p.price, stock, imageUrl: p.imageUrl || "", quantity });
   });
   return next;
 };

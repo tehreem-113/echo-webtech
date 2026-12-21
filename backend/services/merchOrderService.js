@@ -5,7 +5,7 @@ const MerchOrder = require('../models/MerchOrder');
 const User = require('../models/User');
 const {
   ApiError, ORDER_STATUSES, ORDER_TRANSITIONS, isObjectId, toCents, fromCents,
-  runInTransaction, isDuplicateKeyError
+  runInTransaction, isDuplicateKeyError, resolveSizeStock, needsSizeStockInit
 } = require('../utils/merchUtils');
 
 const MAX_LINES = 20;
@@ -105,10 +105,33 @@ function simulateMockPayment(/* amountCents */) {
 }
 
 // ─────────────────────────────────────────────
+// Older products have sizes but no per-size stock. Before their stock is used, save the
+// even split (which adds up to the old shared stock, so the total never changes).
+// The filter makes this a no-op if the product was already converted. Runs inside the
+// caller's transaction, so a concurrent conversion conflicts and is retried safely.
+// ─────────────────────────────────────────────
+async function ensureSizeStock(product, session) {
+  if (!needsSizeStockInit(product)) return;
+  await MerchItem.updateOne(
+    { _id: product._id, $or: [{ sizeStock: { $exists: false } }, { sizeStock: { $size: 0 } }] },
+    { $set: { sizeStock: resolveSizeStock(product) } },
+    { session }
+  );
+}
+
+const stockError = (name, size, available) => {
+  const label = size ? `"${name}" (size ${size})` : `"${name}"`;
+  return available > 0
+    ? new ApiError(409, `Not enough stock for ${label}. Only ${available} left.`)
+    : new ApiError(409, `${label} is sold out.`);
+};
+
+// ─────────────────────────────────────────────
 // Create an order. All-or-nothing:
 //   user check -> load products -> validate -> conditional stock decrement
 //   -> simulated payment -> insert order
 // Any failure aborts the transaction, so no stock is lost and no order exists.
+// Stock is tracked per size: a line for size M only ever touches M's stock.
 // ─────────────────────────────────────────────
 async function createOrder({ userId, items, shippingAddress, clientRequestId }) {
   if (!isObjectId(String(userId))) {
@@ -131,7 +154,8 @@ async function createOrder({ userId, items, shippingAddress, clientRequestId }) 
         const products = await MerchItem.find({ _id: { $in: ids } }).session(session);
         const byId = new Map(products.map((p) => [String(p._id), p]));
 
-        const qtyByProduct = new Map();
+        // One entry per product + size (or per product when it has no sizes).
+        const demand = new Map();
         const lines = [];
         let totalCents = 0;
 
@@ -147,7 +171,15 @@ async function createOrder({ userId, items, shippingAddress, clientRequestId }) 
 
           const cents = toCents(p.price);
           totalCents += cents * line.quantity;
-          qtyByProduct.set(String(p._id), (qtyByProduct.get(String(p._id)) || 0) + line.quantity);
+
+          const key = `${p._id}|${line.size}`;
+          const prev = demand.get(key);
+          demand.set(key, {
+            pid: String(p._id),
+            size: line.size,
+            quantity: (prev ? prev.quantity : 0) + line.quantity
+          });
+
           lines.push({
             merchItem: p._id,
             name: p.name,
@@ -158,22 +190,41 @@ async function createOrder({ userId, items, shippingAddress, clientRequestId }) 
           });
         }
 
-        // Conditional decrement: only succeeds while enough stock remains, so two
-        // concurrent buyers can never push stock below zero.
-        for (const [pid, qty] of qtyByProduct) {
-          const p = byId.get(pid);
-          const r = await MerchItem.updateOne(
-            { _id: pid, active: { $ne: false }, stock: { $gte: qty } },
-            { $inc: { stock: -qty } },
-            { session }
-          );
-          if (r.modifiedCount !== 1) {
-            throw new ApiError(
-              409,
-              p.stock > 0
-                ? `Not enough stock for "${p.name}". Only ${p.stock} left.`
-                : `"${p.name}" is sold out.`
+        // Convert any older sized products to per-size stock before touching their stock.
+        const sizedProducts = new Set();
+        for (const d of demand.values()) if (d.size) sizedProducts.add(d.pid);
+        for (const pid of sizedProducts) await ensureSizeStock(byId.get(pid), session);
+
+        // Conditional decrement: only succeeds while enough stock remains in THAT size, so
+        // two concurrent buyers can never push a size below zero.
+        for (const d of demand.values()) {
+          const p = byId.get(d.pid);
+
+          if (d.size) {
+            const row = resolveSizeStock(p).find((r) => r.size === d.size);
+            const available = row ? row.stock : 0;
+            if (available < d.quantity) throw stockError(p.name, d.size, available);
+
+            const r = await MerchItem.updateOne(
+              {
+                _id: d.pid,
+                active: { $ne: false },
+                sizeStock: { $elemMatch: { size: d.size, stock: { $gte: d.quantity } } }
+              },
+              { $inc: { 'sizeStock.$.stock': -d.quantity, stock: -d.quantity } },
+              { session }
             );
+            if (r.modifiedCount !== 1) throw stockError(p.name, d.size, 0);
+          } else {
+            const available = Number(p.stock) || 0;
+            if (available < d.quantity) throw stockError(p.name, '', available);
+
+            const r = await MerchItem.updateOne(
+              { _id: d.pid, active: { $ne: false }, stock: { $gte: d.quantity } },
+              { $inc: { stock: -d.quantity } },
+              { session }
+            );
+            if (r.modifiedCount !== 1) throw stockError(p.name, '', 0);
           }
         }
 
@@ -207,6 +258,47 @@ async function createOrder({ userId, items, shippingAddress, clientRequestId }) 
 }
 
 // ─────────────────────────────────────────────
+// Give one order line's quantity back to the right place. Runs inside the cancel
+// transaction.
+//   - line has a size and the product still has that size -> that size (and the total)
+//   - line has a size and the product no longer has sizes -> the total stock
+//   - the size was removed from the product, or the line has no size but the product
+//     now has sizes -> nothing is restored (the right bucket no longer exists)
+// ─────────────────────────────────────────────
+async function restoreLineStock(it, session) {
+  const product = await MerchItem.findById(it.merchItem).session(session);
+  if (!product) return; // product no longer exists: nothing to restore
+
+  const hasSizes = Array.isArray(product.sizes) && product.sizes.length > 0;
+
+  if (!it.size) {
+    if (hasSizes) {
+      console.warn(`Cancel: order line for "${it.name}" has no size but the product now has sizes; stock not restored.`);
+      return;
+    }
+    await MerchItem.updateOne({ _id: product._id }, { $inc: { stock: it.quantity } }, { session });
+    return;
+  }
+
+  if (!hasSizes) {
+    await MerchItem.updateOne({ _id: product._id }, { $inc: { stock: it.quantity } }, { session });
+    return;
+  }
+
+  if (!product.sizes.includes(it.size)) {
+    console.warn(`Cancel: size "${it.size}" no longer exists on "${it.name}"; stock not restored.`);
+    return;
+  }
+
+  await ensureSizeStock(product, session);
+  await MerchItem.updateOne(
+    { _id: product._id, 'sizeStock.size': it.size },
+    { $inc: { 'sizeStock.$.stock': it.quantity, stock: it.quantity } },
+    { session }
+  );
+}
+
+// ─────────────────────────────────────────────
 // Cancel a Placed order and give the stock back EXACTLY once.
 // The status flip is a conditional update (status must still be "Placed"), so a second
 // or concurrent cancel matches nothing and never restores stock again.
@@ -233,7 +325,7 @@ async function cancelOrder({ orderId, actor, userId }) {
     }
 
     for (const it of order.items) {
-      await MerchItem.updateOne({ _id: it.merchItem }, { $inc: { stock: it.quantity } }, { session });
+      await restoreLineStock(it, session);
     }
     return order.toObject();
   });
