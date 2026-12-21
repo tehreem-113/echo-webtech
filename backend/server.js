@@ -58,6 +58,12 @@ mongoose.connection.on('reconnected', () => {
 // is reachable under /api/admin
 // ─────────────────────────────────────────────
 app.use('/api/tours', tourRoutes);
+// Merchandise module. The two /api/admin/* routers MUST stay above '/api/admin'
+// so they match first; each also applies its own requireAuth + requireManager.
+app.use('/api/merch', require('./routes/merch'));
+app.use('/api/orders', require('./routes/orders'));
+app.use('/api/admin/merch', require('./routes/adminMerch'));
+app.use('/api/admin/orders', require('./routes/adminOrders'));
 app.use('/api/admin', adminRoutes);
 app.use('/api/reviews', require('./routes/reviews'));
 app.use('/api/ai', aiLimiter, require('./routes/ai'));

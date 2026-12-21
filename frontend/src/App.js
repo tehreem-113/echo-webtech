@@ -12,6 +12,12 @@ import ArtistHubTab from "./modules/showcase/ArtistHub";
 import ArtistForm from "./modules/showcase/ArtistForm";
 import ArtistSelect from "./modules/showcase/ArtistSelect";
 import useArtists from "./modules/showcase/useArtists";
+import { ShoppingBag, ShoppingCart, Package } from "lucide-react";
+import CartCheckout from "./modules/merch/CartCheckout";
+import MyOrders from "./modules/merch/MyOrders";import MerchStore from "./modules/merch/MerchStore";
+import AdminMerch from "./modules/merch/AdminMerch";
+import AdminOrders from "./modules/merch/AdminOrders";
+import { useCart } from "./modules/merch/shared";
 
 const BASE_URL = "http://localhost:5000";
 
@@ -994,6 +1000,7 @@ export default function App() {
   const [ticketSearch, setTicketSearch] = useState("");
   const [toasts, setToasts] = useState([]);
   const toastId = useRef(0);
+  const cart = useCart();
 
   const axiosConfig = useMemo(
     () => ({ headers: token ? { Authorization: `Bearer ${token}` } : {} }),
@@ -1064,10 +1071,15 @@ export default function App() {
     { id: "home",     label: "Home",          icon: Sparkles },
     { id: "tickets",  label: "Ticket Office", icon: Ticket   },
     { id: "artists",  label: "Artist Hub",    icon: Mic2     },
-    ...(userRole === "manager"
+    { id: "merch", label: "Merch Store", icon: ShoppingBag },
+    ...(currentUser && userRole !== "manager"
+      ? [{ id: "orders", label: "My Orders", icon: Package }]
+      : []),    ...(userRole === "manager"
       ? [
           { id: "insights", label: "Manager Insights", icon: BarChart3 },
           { id: "panel",    label: "Control Panel",    icon: Settings  },
+          { id: "merchadmin", label: "Manage Merch", icon: ShoppingBag },
+          { id: "orderadmin", label: "Merch Orders", icon: Package },
         ]
       : []),
   ];
@@ -1115,6 +1127,15 @@ export default function App() {
 
             {/* Session Area */}
             <div className="flex items-center gap-3">
+              {userRole !== "manager" && (
+                <button
+                  onClick={() => setActiveTab("cart")}
+                  aria-label={`Cart, ${cart.count} items`}
+                  className="flex items-center gap-1 text-white/70 hover:text-white text-sm cursor-pointer"
+                >
+                  <ShoppingCart size={18} /> {cart.count}
+                </button>
+              )}
               {currentUser ? (
                 <>
                   <div className="flex items-center gap-2 bg-white/6 border border-white/10 rounded-full px-3 py-1.5">
@@ -1193,6 +1214,21 @@ export default function App() {
               setActiveTab={setActiveTab}
               goToTickets={goToTickets}
             />
+          )}
+          {activeTab === "merch" && (
+            <MerchStore cart={cart} userRole={userRole} showToast={showToast} />
+          )}
+          {activeTab === "cart" && userRole !== "manager" && (
+            <CartCheckout cart={cart} token={token} showToast={showToast} setActiveTab={setActiveTab} />
+          )}
+          {activeTab === "orders" && currentUser && userRole !== "manager" && (
+            <MyOrders token={token} showToast={showToast} />
+          )}
+          {activeTab === "merchadmin" && userRole === "manager" && (
+            <AdminMerch token={token} showToast={showToast} />
+          )}
+          {activeTab === "orderadmin" && userRole === "manager" && (
+            <AdminOrders token={token} showToast={showToast} />
           )}
           {activeTab === "insights" && (
             <ManagerInsightsTab
