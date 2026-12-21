@@ -59,8 +59,19 @@ router.get('/analytics', async (req, res) => {
       {
         $lookup: {
           from: 'tickets',
-          localField: 'concerts.concertId',
-          foreignField: 'concertId',
+          let: { cId: '$concerts.concertId' },
+          pipeline: [
+            {
+              $match: {
+                $expr: {
+                  $and: [
+                    { $eq: ['$concertId', '$$cId'] },
+                    { $eq: ['$status', 'Confirmed'] }
+                  ]
+                }
+              }
+            }
+          ],
           as: 'soldTickets'
         }
       },
@@ -161,7 +172,7 @@ router.get('/tickets', async (req, res) => {
     });
   }
 });
-
+ 
 // ─────────────────────────────────────────────
 // DELETE /api/admin/tickets/:ticketId
 //
@@ -193,7 +204,11 @@ router.delete('/tickets/:ticketId', async (req, res) => {
       const tour = await Tour.findById(ticket.tour).session(session);
 
       if (tour) {
-        const concert = tour.concerts.id(ticket.concertId);
+        const concert = tour.concerts.find(
+  (c) =>
+    c.concertId?.toString() === ticket.concertId?.toString() ||
+    c._id?.toString() === ticket.concertId?.toString()
+);
         if (concert) {
           concert.availableTickets += 1;
           // If it was Sold Out, open it back up
