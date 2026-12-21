@@ -7,7 +7,7 @@ Status key: 🟢 working (by code reading) · 🟡 partial · 🔴 not started. 
 | 1 | Authentication | Tehreem | 🔴 | `User` model, role dropdown, `x-user-role` header, lock screens | Register/login, bcrypt, JWT, middleware, login UI, replace `MOCK_USER_ID` |
 | 2 | Artist & Tour Showcase | Nabira | 🟡 | Home hero, Featured Tour, Artist Hub (members, setlists), Ticket Office search | Artist API, filters (city, date, status), real home stats, fix `debutYear` populate, artist detail view |
 | 3 | Ticket Booking & Seat Maps | Tehreem | 🟡 | Transactional single-ticket booking, modal, categories | Quantity, per-category price/stock, seat map, real user, fix refund restore |
-| 4 | Merch Store & Cart | Nabira | 🔴 | nothing | Models, APIs, catalogue UI, cart, checkout, stock |
+| 4 | Merch Store & Cart | Nabira | 🟢 | Product model with independent stock per size; admin product form (per-size stock); customer store with per-size availability; cart with per-size limits; mock checkout; orders; cancel with exactly-once stock restore; admin order management | Final team testing; see `MERCH_HANDOFF.md` |
 | 5 | Fan Reviews & Ratings | Simra | 🔴 | nothing | Model, APIs, UI, aggregate ratings |
 | 6 | Profile & Order/Ticket Hub | Tehreem | 🔴 | nothing (`/api/admin/tickets` is manager-only) | `/api/me/*`, profile UI |
 | 7 | Admin Tour & Catalogue Mgmt | Simra | 🟡 | Create tour (open to all), status-edit and delete UI **with no backend** | Tour PATCH/DELETE, concert CRUD, artist/venue/merch CRUD, artist dropdown instead of pasted ID |

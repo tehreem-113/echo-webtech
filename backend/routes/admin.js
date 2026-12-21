@@ -5,7 +5,6 @@ const Tour = require('../models/Tour');
 const Ticket = require('../models/Ticket');
 const Artist = require('../models/Artist');
 const Venue = require('../models/Venue');  
-const MerchItem = require('../models/MerchItem'); 
 const { requireAuth, requireManager } = require('../middleware/auth');
 
 // Every admin route needs a valid token AND role === 'manager'
@@ -282,22 +281,6 @@ router.delete('/artists/:id', async (req, res) => {
   catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// MERCHANDISE
-router.get('/merch', async (req, res) => res.json(await MerchItem.find().populate('artist tour', 'name title')));
-router.post('/merch', async (req, res) => {
-  try { res.status(201).json(await MerchItem.create(req.body)); }
-  catch (err) { res.status(400).json({ error: err.message }); }
-});
-router.patch('/merch/:id', async (req, res) => {
-  try {
-    const updated = await MerchItem.findByIdAndUpdate(req.params.id, req.body, { new: true, runValidators: true });
-    if (!updated) return res.status(404).json({ error: 'Merch item not found' });
-    res.json(updated);
-  } catch (err) { res.status(400).json({ error: err.message }); }
-});
-router.delete('/merch/:id', async (req, res) => {
-  try { await MerchItem.findByIdAndDelete(req.params.id); res.json({ deleted: true }); }
-  catch (err) { res.status(500).json({ error: err.message }); }
-});
+
 
 module.exports = router;
