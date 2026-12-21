@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import baymaxIcon from "../assets/baymax_icon.png";
 
 export default function AiConciergeDrawer({ routeContext = 'Home', role = 'fan' }) {
   const [open, setOpen] = useState(false);
@@ -33,7 +34,7 @@ export default function AiConciergeDrawer({ routeContext = 'Home', role = 'fan' 
       {open && (
         <div className="mb-3 flex h-96 w-80 flex-col rounded-2xl border border-purple-500/30 bg-[#0f0e1c] shadow-2xl">
           <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
-            <span className="text-sm font-semibold text-purple-300">ECHO Backstage</span>
+            <span className="text-sm font-semibold text-purple-300">ECHO-Ai Assistant</span>
             <button onClick={() => setOpen(false)} className="text-xs text-slate-400 hover:text-white">Close</button>
           </div>
           <div className="flex-1 space-y-2 overflow-y-auto p-3 text-sm">
@@ -52,10 +53,29 @@ export default function AiConciergeDrawer({ routeContext = 'Home', role = 'fan' 
           </form>
         </div>
       )}
-      <button onClick={() => setOpen(!open)}
-        className="rounded-full bg-purple-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg hover:bg-purple-500">
-        {open ? 'Hide Backstage' : 'Ask ECHO'}
-      </button>
+      <div className="group fixed bottom-6 right-6 z-50 flex items-center gap-3">
+        {!open && (
+  <div className="group fixed bottom-6 right-6 z-50 flex items-center gap-3">
+    <span className="pointer-events-none translate-x-2 whitespace-nowrap rounded-full border border-purple-400/30 bg-[#1a1025]/95 px-4 py-2 text-sm font-medium text-white opacity-0 shadow-lg shadow-purple-900/40 backdrop-blur-md transition-all duration-300 group-hover:translate-x-0 group-hover:opacity-100">
+      Ask ECHO Ai
+    </span>
+
+    <button
+      type="button"
+      onClick={() => setOpen(true)}
+      aria-label="Ask ECHO"
+      className="relative flex h-16 w-16 items-center justify-center rounded-full bg-purple-600 p-0 shadow-[0_0_25px_rgba(168,85,247,0.6)] ring-2 ring-purple-400/50 transition-all duration-300 hover:scale-110 hover:shadow-[0_0_38px_rgba(192,132,252,0.85)] active:scale-95 cursor-pointer"
+    >
+      <span className="absolute -inset-1 -z-10 animate-ping rounded-full bg-purple-500/35" />
+      <img
+        src={baymaxIcon}
+        alt="Ask ECHO"
+        className="h-full w-full rounded-full object-cover"
+      />
+    </button>
+  </div>
+)}
+</div>
     </div>
   );
 }
