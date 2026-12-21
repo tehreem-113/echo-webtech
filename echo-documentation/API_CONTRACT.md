@@ -66,8 +66,11 @@ Prefix and ownership are suggestions. Each team uses one router file to avoid me
 | Tehreem | `POST …/book` (extend) | add optional `quantity`; `userId` taken from the token |
 | Nabira | `GET /api/artists` · `GET /api/artists/:id` | list/detail with their tours |
 | Nabira | `GET /api/tours?artist=&city=&status=&q=&upcoming=true` | query filters (backward compatible) |
-| Nabira | `GET /api/merch?category=&artist=&q=` · `GET /api/merch/:id` | catalogue |
-| Nabira | `POST /api/orders` | `{items:[{merchId,quantity,size}],shippingAddress}`; server prices items and checks stock in a transaction |
+| Nabira | `GET /api/merch?category=&artist=&q=&inStock=&sort=&page=&limit=&ids=` · `GET /api/merch/:id` | public catalogue (active items only). Each item includes `sizes`, `sizeStock: [{size, stock}]` and `stock` (total) |
+| Nabira | `POST /api/orders` | login required. `{items:[{merchItemId,quantity,size}],shippingAddress:{name,line1,city,country,phone},paymentMethod:'Mock',clientRequestId}`. Server prices items, checks and decrements **that size's** stock in a transaction; payment is simulated. Errors: 400 invalid/missing size, 404 missing product, 409 not enough stock for that size |
+| Nabira | `GET /api/orders/mine` · `GET /api/orders/:id` · `POST /api/orders/:id/cancel` | own orders; cancel works on `Placed` orders only and restores the purchased size's stock once |
+| Nabira | `GET/POST /api/admin/merch` · `PATCH/DELETE /api/admin/merch/:id` | manager only. Body accepts `sizeStock:[{size,stock}]` (source of truth: `sizes` and total `stock` are derived). Legacy `sizes` and/or `stock` are still accepted. DELETE is blocked (409) when the item has order history |
+| Nabira | `GET /api/admin/orders` · `GET /api/admin/orders/:id` · `PATCH /api/admin/orders/:id/status` | manager only. Status moves: Placed→Shipped/Cancelled, Shipped→Delivered; Cancelled restores per-size stock once |
 | Nabira | `GET /api/admin/analytics/summary` | ticket revenue, merch revenue, popular shows/artists, review counts |
 | Simra | `GET /api/reviews?artist=&tour=` · `POST /api/reviews` · `DELETE /api/reviews/:id` | reviews |
 | Simra | `POST/PUT/DELETE /api/admin/artists` · `/venues` · `/merch` | catalogue CRUD (manager) |

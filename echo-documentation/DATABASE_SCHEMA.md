@@ -80,19 +80,35 @@ Each is subject to team agreement; shared collections need one owner.
 
 **Concert** (Tehreem/Simra): optional `seatCategories: [{ name, price, available }]` so VIP/Standing/Seated can have separate price and stock. Keep `ticketPrice` and `availableTickets` for backward compatibility.
 
-**Merch** (Nabira)
+**MerchItem** (Nabira): model `models/MerchItem.js`
 ```
-name String req · description String · artist ObjectId→Artist (optional) · tour ObjectId→Tour (optional)
-category enum [Apparel, Lightstick, Album, Accessory, Poster, Other] · price Number req min 0
-stock Number req min 0 · images [String] · sizes [String] · active Boolean default true · createdAt
+name String req max 120 · description String max 1000 · artist ObjectId→Artist (optional) · tour ObjectId→Tour (optional)
+category enum [Apparel, Lightstick, Album, Accessory, Poster] default Apparel
+price Number req 0–100000, max 2 decimals · imageUrl String (empty or http/https URL)
+sizes [String]            selectable sizes; empty array = one-size product
+sizeStock [{ size String, stock Number int ≥ 0 }]   independent stock for EACH size (unique per product)
+stock Number int ≥ 0      for sized products this is the TOTAL of sizeStock (kept in sync by the API);
+                          for one-size products it is the only stock figure
+active Boolean default true (soft visibility; always query { active: { $ne: false } })
+aiGenerated Boolean · createdAt · updatedAt
 ```
-**Order** (Nabira)
+Per-size stock rules:
+- A sized product's `stock` always equals the sum of its `sizeStock`. The model's `pre('validate')` hook and the admin routes both enforce this.
+- **Legacy products** (sizes but no `sizeStock`) are exposed through `normalizeMerch`, which splits the old shared stock evenly across the sizes (total unchanged). The real split is saved the first time the product is edited, bought or restored.
+- Example: `S: 5, M: 10, L: 8, XL: 3` gives `stock: 26`.
+
+**MerchOrder** (Nabira): model `models/MerchOrder.js`
 ```
-user ObjectId→User req · items [{ merch ObjectId→Merch, name String, unitPrice Number, quantity Number, size String }]
-totalAmount Number · status enum [Placed, Paid, Shipped, Delivered, Cancelled] default Placed
-shippingAddress { name, line1, city, country, phone } · createdAt
+orderRef String unique (ECHO-M-XXXXXX) · user ObjectId→User req
+items [{ merchItem ObjectId→MerchItem, name, unitPrice, quantity (int ≥ 1), size String, imageUrl }]   (snapshot at checkout)
+total Number (server-calculated) · status enum [Placed, Shipped, Delivered, Cancelled] default Placed
+paymentMethod 'Mock' · paymentStatus enum [Simulated Paid, Simulated Refund]   (payment is always simulated)
+shippingAddress { name, line1, city, country, phone } req
+clientRequestId String (idempotency key; unique per user) · shippedAt · deliveredAt · cancelledAt · cancelledBy enum [customer, manager]
 ```
-Cart: client-side state is enough for the proposal (a server-side cart is optional). Checkout should re-read prices and stock from the database, never trust client prices, and decrement stock in a transaction (same pattern as booking).
+Allowed status transitions: Placed→Shipped, Placed→Cancelled, Shipped→Delivered. Delivered and Cancelled are final.
+
+Cart: client-side state (localStorage key `echo_cart`). Each line stores its own size's stock, and the cart is reconciled against `GET /api/merch?ids=` when it is opened. Checkout re-reads prices and per-size stock from the database, never trusts client prices or stock, and decrements the chosen size's stock inside a MongoDB transaction with a conditional update (so stock can never go below zero). Cancelling a Placed order restores the same size's stock exactly once.
 
 **Review** (Simra)
 ```
