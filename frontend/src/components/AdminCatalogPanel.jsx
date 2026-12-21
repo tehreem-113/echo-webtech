@@ -63,60 +63,6 @@ export default function AdminCatalogPanel({ onChanged }) {
 
   return (
     <div className="space-y-6 rounded-3xl border border-white/10 bg-white/4 p-8 text-white">
-      <div>
-        <h3 className="text-lg font-bold">Manage Artists</h3>
-        <p className="text-xs text-white/40 mt-0.5">
-          Add or remove artists and copy their ID when creating a new tour below.
-        </p>
-      </div>
-
-      {/* Add Artist Form */}
-      <form onSubmit={handleAddArtist} className="space-y-3">
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
-          <input
-            required
-            placeholder="Artist / Group name"
-            value={form.name}
-            onChange={(e) => setForm({ ...form, name: e.target.value })}
-            className="rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm outline-none focus:border-violet-500/50"
-          />
-          <select
-            value={form.type}
-            onChange={(e) => setForm({ ...form, type: e.target.value })}
-            className="rounded-xl border border-white/10 bg-zinc-900 px-4 py-2.5 text-sm outline-none focus:border-violet-500/50"
-          >
-            <option value="group">Group</option>
-            <option value="solo">Soloist</option>
-          </select>
-          <input
-            placeholder="Agency (e.g. SM Entertainment)"
-            value={form.agency}
-            onChange={(e) => setForm({ ...form, agency: e.target.value })}
-            className="rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm outline-none focus:border-violet-500/50"
-          />
-          <input
-            type="number"
-            placeholder="Debut Year"
-            value={form.debutYear}
-            onChange={(e) => setForm({ ...form, debutYear: Number(e.target.value) })}
-            className="rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm outline-none focus:border-violet-500/50"
-          />
-        </div>
-        <textarea
-          rows={2}
-          placeholder="Short artist bio..."
-          value={form.description}
-          onChange={(e) => setForm({ ...form, description: e.target.value })}
-          className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm outline-none focus:border-violet-500/50"
-        />
-        <button
-          type="submit"
-          disabled={busy}
-          className="rounded-full bg-violet-600 px-6 py-2.5 text-sm font-bold hover:bg-violet-500 disabled:opacity-50"
-        >
-          {busy ? 'Saving...' : '+ Add Artist'}
-        </button>
-      </form>
 
       {/* Existing Artists List */}
       <div className="space-y-2 border-t border-white/8 pt-4">
