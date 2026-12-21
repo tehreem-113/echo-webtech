@@ -568,7 +568,7 @@ const LockScreen = () => (
 
 // ─── TAB 4: MANAGER INSIGHTS ─────────────────────────────────────────────────
 
-const ManagerInsightsTab = ({ userRole, token, showToast }) => {
+const ManagerInsightsTab = ({ userRole, token, showToast, fetchTours}) => {
   const [analytics, setAnalytics] = useState([]);
   const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -597,6 +597,7 @@ const ManagerInsightsTab = ({ userRole, token, showToast }) => {
       await axios.delete(`${BASE_URL}/api/admin/tickets/${ticketId}`, axiosConfig);
       showToast("Ticket refunded and seat restored.", "success");
       fetchData();
+      fetchTours?.();
     } catch (err) {
       showToast(err?.response?.data?.message || "Refund failed.", "error");
     }
@@ -778,7 +779,7 @@ const ControlPanelTab = ({ userRole, token, showToast, tours, fetchArtists, fetc
     const newStatus = editingStatus[tourId]?.value;
     if (!newStatus) return;
     try {
-      await axios.patch(`${BASE_URL}/api/tours/${tourId}`, { status: newStatus }, axiosConfig);
+      await axios.patch(`${BASE_URL}/api/admin/tours/${tourId}`, { status: newStatus }, axiosConfig);
       showToast("Tour status updated.", "success");
       setEditingStatus((prev) => ({ ...prev, [tourId]: undefined }));
       fetchTours();
@@ -789,7 +790,7 @@ const ControlPanelTab = ({ userRole, token, showToast, tours, fetchArtists, fetc
 
   const handleDelete = async (tourId) => {
     try {
-      await axios.delete(`${BASE_URL}/api/tours/${tourId}`, axiosConfig);
+      await axios.delete(`${BASE_URL}/api/admin/tours/${tourId}`, axiosConfig);
       showToast("Tour deleted.", "success");
       setConfirmDelete(null);
       fetchTours();
@@ -808,7 +809,15 @@ const ControlPanelTab = ({ userRole, token, showToast, tours, fetchArtists, fetc
       </div>
 
       {/* Add New Artist (manager only) */}
-      <ArtistForm userRole={userRole} showToast={showToast} onCreated={refetchArtists} />
+      <ArtistForm
+  userRole={userRole}
+  token={token}
+  showToast={showToast}
+  onCreated={() => {
+    refetchArtists();
+    fetchArtists?.();
+  }}
+/>
 
       {/* Add New Tour */}
       <div className="bg-white/4 border border-white/10 rounded-3xl p-8 mb-8">
@@ -1199,6 +1208,7 @@ export default function App() {
               userRole={userRole}
               token={token}
               showToast={showToast}
+              fetchTours={fetchTours}
             />
           )}
           {activeTab === "panel" && (
