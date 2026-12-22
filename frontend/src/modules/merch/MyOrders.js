@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import axios from "axios";
 import { API_BASE, fmt, Skeleton } from "../showcase/ui";
-import { money, authHeader, errorText } from "./shared";
+import { money, authHeader, errorText, orderTimeline } from "./shared";
 
 export const ORDER_STYLES = {
   Placed: "bg-violet-500/20 text-violet-300",
@@ -86,7 +86,9 @@ export default function MyOrders({ token, showToast }) {
                   Ship to: {o.shippingAddress.name}, {o.shippingAddress.line1}, {o.shippingAddress.city},{" "}
                   {o.shippingAddress.country}, {o.shippingAddress.phone}
                 </p>
-                <p className="text-white/40">Payment: {o.paymentStatus}</p>
+                <div className="text-xs text-white/40 space-y-0.5">
+                  {orderTimeline(o).map((line) => <p key={line}>{line}</p>)}
+                </div>
                 {o.status === "Placed" && (
                   <button onClick={() => cancel(o)} disabled={busyId === o._id} className="text-rose-400 font-semibold cursor-pointer disabled:opacity-50">
                     {busyId === o._id ? "Cancelling..." : "Cancel order"}

@@ -3,6 +3,7 @@ import axios from "axios";
 import { X, ShoppingBag } from "lucide-react";
 import { API_BASE, inputClass, Skeleton } from "../showcase/ui";
 import { CATEGORIES, MAX_LINE_QTY, money, errorText, stockForSize } from "./shared";
+import useArtists from "../showcase/useArtists";
 
 const selectClass = `${inputClass} [&>option]:bg-zinc-900`;
 
@@ -146,7 +147,8 @@ const ProductModal = ({ product, cart, canBuy, showToast, onClose }) => {
 };
 
 export default function MerchStore({ cart, userRole, showToast }) {
-  const [filters, setFilters] = useState({ q: "", category: "", sort: "newest", page: 1 });
+  const [filters, setFilters] = useState({ q: "", category: "", artist: "", inStock: false, sort: "newest", page: 1 });
+  const { artists } = useArtists();
   const [result, setResult] = useState({ items: [], pages: 1 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -157,7 +159,10 @@ export default function MerchStore({ cart, userRole, showToast }) {
     setLoading(true);
     const timer = setTimeout(async () => {
       try {
-        const res = await axios.get(`${API_BASE}/api/merch`, { params: filters });
+        const params = { ...filters };
+        if (!params.artist) delete params.artist;
+        if (!params.inStock) delete params.inStock;
+        const res = await axios.get(`${API_BASE}/api/merch`, { params });
         if (!cancelled) {
           setResult({ items: res.data.data, pages: res.data.pages });
           setError("");
@@ -180,7 +185,7 @@ export default function MerchStore({ cart, userRole, showToast }) {
     <div className="max-w-6xl mx-auto px-6 py-10 space-y-6">
       <h2 className="text-3xl font-bold">Merch store</h2>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <input
           aria-label="Search merchandise"
           placeholder="Search products or artists"
@@ -193,6 +198,10 @@ export default function MerchStore({ cart, userRole, showToast }) {
           <option value="">All categories</option>
           {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
+        <select aria-label="Artist" value={filters.artist} onChange={(e) => update({ artist: e.target.value })} className={selectClass}>
+          <option value="">All artists</option>
+          {artists.map((a) => <option key={a._id} value={a._id}>{a.name}</option>)}
+        </select>
         <select aria-label="Sort by" value={filters.sort} onChange={(e) => update({ sort: e.target.value })} className={selectClass}>
           <option value="newest">Newest</option>
           <option value="price_asc">Price: low to high</option>
@@ -200,6 +209,16 @@ export default function MerchStore({ cart, userRole, showToast }) {
           <option value="name">Name</option>
         </select>
       </div>
+
+      <label className="flex items-center gap-2 text-sm text-white/60 cursor-pointer w-fit">
+        <input
+          type="checkbox"
+          checked={filters.inStock}
+          onChange={(e) => update({ inStock: e.target.checked })}
+          className="accent-violet-600"
+        />
+        In stock only
+      </label>
 
       {error && <p className="text-red-400 text-sm">{error}</p>}
 

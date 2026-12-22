@@ -11,6 +11,18 @@ export const authHeader = (token) => ({ headers: { Authorization: `Bearer ${toke
 
 export const errorText = (err, fallback) => err?.response?.data?.message || fallback;
 
+export const dateTime = (d) =>
+  new Date(d).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
+// One readable line per order event, oldest first.
+export const orderTimeline = (o) => {
+  const lines = [`Placed ${dateTime(o.createdAt)}`];
+  if (o.shippedAt) lines.push(`Shipped ${dateTime(o.shippedAt)}`);
+  if (o.deliveredAt) lines.push(`Delivered ${dateTime(o.deliveredAt)}`);
+  if (o.cancelledAt) lines.push(`Cancelled ${dateTime(o.cancelledAt)}${o.cancelledBy ? ` by ${o.cancelledBy}` : ""}`);
+  return lines;
+};
+
 // Stock available for ONE size of a product.
 //   - one-size product       -> product.stock
 //   - sized product + size   -> that size's own stock (0 if the size does not exist)

@@ -255,6 +255,9 @@ router.post('/', async (req, res) => {
 // ─────────────────────────────────────────────
 // PATCH /api/admin/merch/:id   (only the sent fields change)
 // aiGenerated is recomputed ONLY when the description text actually changes.
+// expectedUpdatedAt (optional ISO date): the product's updatedAt when the admin form was
+// loaded. When the request changes stock and the product has changed since, nothing is
+// written and 409 is returned, so sales made while the form was open are never overwritten.
 // ─────────────────────────────────────────────
 router.patch('/:id', async (req, res) => {
   try {
@@ -262,6 +265,15 @@ router.patch('/:id', async (req, res) => {
 
     const { data, errors, aiDescription } = parseMerchBody(req.body, { partial: true });
     if (Object.keys(data).length === 0 && errors.length === 0) errors.push('No updatable fields were provided.');
+
+    let expectedUpdatedAt = null;
+    const rawExpected = req.body && typeof req.body === 'object' ? req.body.expectedUpdatedAt : undefined;
+    if (rawExpected !== undefined && rawExpected !== null && rawExpected !== '') {
+      const parsed = typeof rawExpected === 'string' ? new Date(rawExpected) : null;
+      if (!parsed || Number.isNaN(parsed.getTime())) errors.push('expectedUpdatedAt must be a valid date string.');
+      else expectedUpdatedAt = parsed;
+    }
+
     if (errors.length === 0) await checkReferences(data, errors);
     if (errors.length > 0) throw new ApiError(400, errors.join(' '), errors);
 
@@ -274,10 +286,21 @@ router.patch('/:id', async (req, res) => {
       data.aiGenerated = aiDescription && data.description.length > 0;
     }
 
+    const touchesStock = data.sizeStock !== undefined || data.stock !== undefined;
+    const filter = { _id: req.params.id };
+    if (expectedUpdatedAt && touchesStock) filter.updatedAt = expectedUpdatedAt;
+
     const updated = await withRefs(
-      MerchItem.findByIdAndUpdate(req.params.id, { $set: data }, { returnDocument: 'after', runValidators: true })
+      MerchItem.findOneAndUpdate(filter, { $set: data }, { returnDocument: 'after', runValidators: true })
     ).lean();
-    if (!updated) throw new ApiError(404, 'Merchandise item not found.');
+
+    if (!updated) {
+      if (!(await MerchItem.exists({ _id: req.params.id }))) throw new ApiError(404, 'Merchandise item not found.');
+      throw new ApiError(
+        409,
+        'This product changed since you opened it (a sale, a cancellation or another edit). Nothing was saved: reload the product and apply your stock changes again.'
+      );
+    }
 
     res.status(200).json({ success: true, message: 'Merchandise item updated.', data: normalizeMerch(updated) });
   } catch (error) {

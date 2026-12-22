@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import axios from "axios";
 import { API_BASE, inputClass, fmt, Skeleton } from "../showcase/ui";
-import { money, authHeader, errorText } from "./shared";
+import { money, authHeader, errorText, orderTimeline } from "./shared";
 import { ORDER_STYLES } from "./MyOrders";
 
 const NEXT = { Placed: ["Shipped", "Cancelled"], Shipped: ["Delivered"], Delivered: [], Cancelled: [] };
@@ -92,6 +92,9 @@ export default function AdminOrders({ token, showToast }) {
             Ship to: {o.shippingAddress.name}, {o.shippingAddress.line1}, {o.shippingAddress.city},{" "}
             {o.shippingAddress.country}, {o.shippingAddress.phone}
           </p>
+          <div className="text-xs text-white/40 space-y-0.5">
+            {orderTimeline(o).map((line) => <p key={line}>{line}</p>)}
+          </div>
           <div className="flex gap-4">
             {(NEXT[o.status] || []).map((s) => (
               <button

@@ -111,6 +111,7 @@ export default function AdminMerch({ token, showToast }) {
 
     setSaving(true);
     const body = { ...rest, price: Number(rest.price) };
+    if (editing) body.expectedUpdatedAt = editing.updatedAt;
     const rows = sizeRows.map((r) => ({ size: r.size, stock: Number(r.stock) }));
 
     if (hasSizes) {
@@ -144,6 +145,11 @@ export default function AdminMerch({ token, showToast }) {
       load();
     } catch (err) {
       showToast(errorText(err, "Could not save the product."), "error");
+      if (err?.response?.status === 409) {
+        // Stock changed while the form was open: drop the stale form and show fresh numbers.
+        reset();
+        load();
+      }
     } finally {
       setSaving(false);
     }
