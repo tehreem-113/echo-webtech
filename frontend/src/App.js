@@ -8,6 +8,7 @@ import {
   XCircle, LockKeyhole, Loader2, RefreshCw, Trash2, PenLine, Plus,
   MapPin, Calendar, DollarSign, AlertTriangle, LogOut
 } from "lucide-react";
+import ArtistCarousel from "./components/ArtistCarousel";
 import ArtistHubTab from "./modules/showcase/ArtistHub";
 import ArtistForm from "./modules/showcase/ArtistForm";
 import ArtistSelect from "./modules/showcase/ArtistSelect";
@@ -269,7 +270,7 @@ const HomeTab = ({ tours, toursLoading, setActiveTab, userRole }) => {
           </div>
         </div>
       </div>
-
+      <ArtistCarousel />
       {/* Marquee */}
       <div className="border-y border-white/5 py-3 overflow-hidden bg-black/40">
         <div className="flex whitespace-nowrap" style={{ animation: "marquee 30s linear infinite" }}>
