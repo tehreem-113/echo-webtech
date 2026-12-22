@@ -36,7 +36,7 @@ Nothing below was executed. The app needs the team's Atlas URI, so "✅" means "
 ## D. Missing entirely vs the proposal
 | Proposal module | Owner | Missing pieces |
 |---|---|---|
-| 1 Authentication | Tehreem | register/login routes, password hashing, JWT or session, role model (proposal says fan/admin; code has customer/manager/staff), route protection, login UI |
+| 1 Authentication | Tehreem | register/login routes, password hashing, JWT or session, role model (proposal says fan/admin; code has customer/manager/), route protection, login UI |
 | 2 Showcase | Nabira | Artist API, artist detail page, filters (city, date, artist, status), upcoming-only view, real home stats, tour announcements |
 | 3 Booking + seat maps | Tehreem | quantity, seat sections or seat map, per-category price and capacity, order confirmation, real user identity |
 | 4 Merch store + cart | Nabira | `Merch` and `Order` models, APIs, cart state, checkout, stock handling, UI |
@@ -54,7 +54,7 @@ Also missing (not in the proposal but marked in the evaluation): input validatio
   - Two ids for a concert, `_id` and `concertId`. Routes use them inconsistently (booking accepts either; refund and `GET …/concerts/:id` use `.id()`, i.e. `_id` only).
   - `GET /api/tours/:tourId/concerts/:concertId` is never called by the frontend.
   - `fmt.short` is the only helper for ids.
-  - The `staff` role is unused.
+
 - **Data:** `Ticket` has no index on `concertId` or `user`. Ticket `totalPaid` is a single number with no quantity. `User` has no `phone` or name. Unique indexes on `Artist.name`, `User.email` and `username` need `autoIndex` or manual index creation to be enforced. `Tour.status` is not synced with concert states.
 - **Code quality:** one 1,147-line component file; the Axios config is rebuilt in 4 places; no API module; an inline `<style>` tag contains global resets (`* {margin:0;padding:0}`), which can fight Tailwind preflight; `scrollbar-none` is not a Tailwind 3 core utility; `App.css` and the logo files are leftover CRA boilerplate; `App.test.js` still tests "learn react" and fails.
 - **Responsiveness:** only 11 breakpoint-prefixed classes in the whole file. The tab labels are hidden under `sm`, so mobile gets icons only. Tables use `overflow-x-auto`. Modals use `max-w-md`. The hero text is scaled with breakpoints. This needs a real device check.

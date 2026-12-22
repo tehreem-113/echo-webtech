@@ -24,7 +24,7 @@ Admin routes return `401` if the header is missing and `403` if the role is not 
   "_id": "…", "title": "SYNK: PARALLEL LINE", "year": 2025, "status": "Completed",
   "artist": { "_id":"…", "name":"AESPA", "type":"group", "agency":"SM Entertainment", "members":["Karina"], "description":"…" },
   "concerts": [{ "_id":"…", "concertId":"…", "date":"2025-08-10T18:00:00.000Z", "availableTickets":0,
-    "ticketPrice":140, "status":"Sold Out", "setlist":["Drama"], "assignedStaff":["…"],
+    "ticketPrice":140, "status":"Sold Out", "setlist":["Drama"], "":["…"],
     "venue": { "_id":"…", "name":"Tokyo Dome", "city":"Tokyo", "country":"Japan", "capacity":55000, "location":{…} } }]
 }] }
 ```

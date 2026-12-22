@@ -8,7 +8,6 @@ const ConcertSchema = new mongoose.Schema({
   ticketPrice: { type: Number, required: true },
   status: { type: String, enum: ['Scheduled', 'Sold Out', 'Cancelled'], default: 'Scheduled' },
   setlist: [{ type: String }], // Ordered array of songs (Addresses project proposal requirement)
-  assignedStaff: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }] // Internal staff tracking
 });
 
 const TourSchema = new mongoose.Schema({

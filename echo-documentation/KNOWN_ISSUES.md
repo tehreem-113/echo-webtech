@@ -32,7 +32,7 @@ All findings are from reading the code. Nothing was run. Severity: **H**igh / **
 1. Everyone editing `App.js` at once; see the split proposal in MODULE_STATUS.md.
 2. Auth landing late forces rework in booking, profile, orders, reviews, and admin guards. Agree the token format first.
 3. Two concert IDs. Pick one rule (always `concertId`) before more code depends on it.
-4. Role vocabulary mismatch: proposal "fan/admin" vs code `customer/manager/staff`.
+4. Role vocabulary mismatch: proposal "fan/admin" vs code `customer/manager`.
 5. Two destructive seed scripts, and `npm run seed` runs the wipe. Shared Atlas data can be lost by one command. Consider changing the script name or adding a confirmation (needs team agreement; not done here).
 6. React 19 + CRA 5 + new libraries: peer-dependency warnings are likely with chart or UI packages. Prefer lightweight options or hand-built Tailwind charts, or test installs on a branch.
 7. The AI module's design is open and carries 20 marks. It must be decided early.

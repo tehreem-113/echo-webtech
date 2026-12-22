@@ -82,8 +82,7 @@ const seedDatabase = async () => {
           availableTickets: 55000,
           ticketPrice: 150,
           status: 'Scheduled',
-          setlist: ['Drama', 'Supernova', 'Black Mamba', 'Spicy'],
-          assignedStaff: [adminUser._id]
+          setlist: ['Drama', 'Supernova', 'Black Mamba', 'Spicy']
         },
         {
           venue: stadium._id,
@@ -91,8 +90,7 @@ const seedDatabase = async () => {
           availableTickets: 77500,
           ticketPrice: 180,
           status: 'Scheduled',
-          setlist: ['Drama', 'Supernova', 'Next Level'],
-          assignedStaff: [adminUser._id]
+          setlist: ['Drama', 'Supernova', 'Next Level']          
         }
       ]
     });

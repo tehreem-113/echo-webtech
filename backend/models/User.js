@@ -6,7 +6,7 @@ const UserSchema = new mongoose.Schema({
   password: { type: String, required: true }, // bcrypt hash, never plain text
   role: {
     type: String,
-    enum: ['customer', 'manager', 'staff'],
+    enum: ['customer', 'manager'],
     default: 'customer'
   },
   createdAt: { type: Date, default: Date.now }

@@ -40,7 +40,7 @@ Concert subdocument (has its own auto `_id` **and** a separate `concertId`; see 
 | ticketPrice | Number, required | single price for all seat categories |
 | status | enum `Scheduled`/`Sold Out`/`Cancelled`, default Scheduled | |
 | setlist | [String] | |
-| assignedStaff | [ObjectId → User] | unused by any route or UI |
+
 
 > ⚠️ **`_id` ≠ `concertId`.** Mongoose's `.id(x)` matches `_id` only. Any new code must look up concerts by `concertId`, or the team should agree to one id (see KNOWN_ISSUES #2).
 
@@ -61,7 +61,7 @@ Concert subdocument (has its own auto `_id` **and** a separate `concertId`; see 
 | username | String, required, unique | |
 | email | String, required, unique | |
 | password | String, required | **stored plaintext** in seeds |
-| role | enum `customer`/`manager`/`staff`, default customer | proposal says fan/admin |
+| role | enum `customer`/`manager`, default customer | proposal says fan/admin |
 | createdAt | Date, default now | |
 
 ## 2. Relationships (existing)

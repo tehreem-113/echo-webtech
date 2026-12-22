@@ -105,8 +105,7 @@ const seedDatabase = async () => {
           availableTickets: 0,
           ticketPrice: 140,
           status: 'Sold Out',
-          setlist: ['Drama', 'Black Mamba', 'Supernova', 'Spicy', 'Armageddon'],
-          assignedStaff: [adminId]
+          setlist: ['Drama', 'Black Mamba', 'Supernova', 'Spicy', 'Armageddon']
         }]
       },
       {
@@ -121,8 +120,7 @@ const seedDatabase = async () => {
           availableTickets: 0,
           ticketPrice: 130,
           status: 'Sold Out',
-          setlist: ['Holssi', 'BBIBBI', 'Blueming', 'Love Wins All', 'Palette'],
-          assignedStaff: [adminId]
+          setlist: ['Holssi', 'BBIBBI', 'Blueming', 'Love Wins All', 'Palette']
         }]
       },
       {
@@ -137,8 +135,7 @@ const seedDatabase = async () => {
           availableTickets: 120,
           ticketPrice: 150,
           status: 'Scheduled',
-          setlist: ['Attention', 'Hype Boy', 'Ditto', 'OMG', 'Super Shy', 'How Sweet'],
-          assignedStaff: [adminId]
+          setlist: ['Attention', 'Hype Boy', 'Ditto', 'OMG', 'Super Shy', 'How Sweet']
         }]
       },
       {
@@ -153,8 +150,7 @@ const seedDatabase = async () => {
           availableTickets: 36000,
           ticketPrice: 165,
           status: 'Scheduled',
-          setlist: ['S-Class', 'MANIAC', 'Gods Menu', 'Thunderous', 'Chk Chk Boom'],
-          assignedStaff: [adminId]
+          setlist: ['S-Class', 'MANIAC', 'Gods Menu', 'Thunderous', 'Chk Chk Boom']
         }]
       },
       {
@@ -169,8 +165,7 @@ const seedDatabase = async () => {
           availableTickets: 20000,
           ticketPrice: 175,
           status: 'Scheduled',
-          setlist: ['INVU', 'Spark', 'Fine', 'What Do I Call You', 'Four Seasons'],
-          assignedStaff: [adminId]
+          setlist: ['INVU', 'Spark', 'Fine', 'What Do I Call You', 'Four Seasons']
         }]
       }
     ]);
