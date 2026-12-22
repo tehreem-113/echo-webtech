@@ -22,11 +22,15 @@ export default function ReviewsPanel({ tourId, artistId }) {
 
   useEffect(() => { if (tourId) loadReviews(); }, [tourId]);
 
-  const handleSubmit = async (e) => {
+    const handleSubmit = async (e) => {
     e.preventDefault();
+    const token = localStorage.getItem('echo_token');
     await fetch('http://localhost:5000/api/reviews', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
       body: JSON.stringify({ ...form, tour: tourId, artist: artistId })
     });
     setForm({ authorName: '', rating: 5, comment: '' });

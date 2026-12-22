@@ -14,7 +14,8 @@ import ArtistSelect from "./modules/showcase/ArtistSelect";
 import useArtists from "./modules/showcase/useArtists";
 import { ShoppingBag, ShoppingCart, Package } from "lucide-react";
 import CartCheckout from "./modules/merch/CartCheckout";
-import MyOrders from "./modules/merch/MyOrders";import MerchStore from "./modules/merch/MerchStore";
+import MyAccount from "./modules/account/MyAccount";
+import MerchStore from "./modules/merch/MerchStore";
 import AdminMerch from "./modules/merch/AdminMerch";
 import AdminOrders from "./modules/merch/AdminOrders";
 import { useCart } from "./modules/merch/shared";
@@ -1082,7 +1083,7 @@ export default function App() {
     { id: "artists",  label: "Artist Hub",    icon: Mic2     },
     { id: "merch", label: "Merch Store", icon: ShoppingBag },
     ...(currentUser && userRole !== "manager"
-      ? [{ id: "orders", label: "My Orders", icon: Package }]
+      ? [{ id: "orders", label: "My Account", icon: User }]
       : []),    ...(userRole === "manager"
       ? [
           { id: "insights", label: "Manager Insights", icon: BarChart3 },
@@ -1231,7 +1232,7 @@ export default function App() {
             <CartCheckout cart={cart} token={token} showToast={showToast} setActiveTab={setActiveTab} />
           )}
           {activeTab === "orders" && currentUser && userRole !== "manager" && (
-            <MyOrders token={token} showToast={showToast} />
+            <MyAccount token={token} showToast={showToast} currentUser={currentUser} />
           )}
           {activeTab === "merchadmin" && userRole === "manager" && (
             <AdminMerch token={token} showToast={showToast} />

@@ -69,7 +69,7 @@ app.use('/api/reviews', require('./routes/reviews'));
 app.use('/api/ai', aiLimiter, require('./routes/ai'));
 app.use('/api/artists', artistRoutes);
 app.use('/api/auth', authRoutes);
-
+app.use('/api/me', require('./routes/me'));
 // ─────────────────────────────────────────────
 // HEALTH CHECK ROUTE
 // Hit GET /api/health to confirm the server is
