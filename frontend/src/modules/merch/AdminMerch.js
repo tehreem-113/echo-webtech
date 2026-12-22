@@ -26,6 +26,8 @@ export default function AdminMerch({ token, showToast }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [drafting, setDrafting] = useState(false);
+  const [aiDescription, setAiDescription] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -56,6 +58,7 @@ export default function AdminMerch({ token, showToast }) {
     setForm(EMPTY);
     setSizeInput("");
     setEditing(null);
+    setAiDescription(false);
   };
 
   const startEdit = (item) => {
@@ -72,8 +75,36 @@ export default function AdminMerch({ token, showToast }) {
       description: item.description || "",
       active: item.active,
     });
+    setAiDescription(!!item.aiGenerated);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
+  // ---draft with Ai---
+  const draftWithAI = async () => {
+  if (!form.name.trim()) {
+    return showToast("Enter a product name first.", "error");
+  }
+  setDrafting(true);
+  try {
+    const artistName = artists.find((a) => a._id === form.artist)?.name || "";
+    const res = await axios.post(
+      `${API_BASE}/api/ai/catalog/draft`,
+      {
+        type: "merch",
+        name: form.name.trim(),
+        artist: artistName,
+        category: form.category,
+      },
+      authHeader(token)
+    );
+    setForm((prev) => ({ ...prev, description: res.data.draft || "" }));
+    setAiDescription(true);
+    showToast("AI description drafted!");
+  } catch (err) {
+    showToast(errorText(err, "Could not draft description."), "error");
+  } finally {
+    setDrafting(false);
+  }
+};
 
   // ── per-size rows ──
   const addSize = (raw) => {
@@ -111,6 +142,7 @@ export default function AdminMerch({ token, showToast }) {
 
     setSaving(true);
     const body = { ...rest, price: Number(rest.price) };
+    if (aiDescription) body.aiDescription = true;
     const rows = sizeRows.map((r) => ({ size: r.size, stock: Number(r.stock) }));
 
     if (hasSizes) {
@@ -259,7 +291,32 @@ export default function AdminMerch({ token, showToast }) {
         </div>
 
         <input {...field("imageUrl")} type="url" maxLength={500} placeholder="Image URL (https://...)" className={inputClass} />
-        <textarea {...field("description")} rows={3} maxLength={1000} placeholder="Description" className={inputClass} />
+        <div className="space-y-1.5">
+  <div className="flex items-center justify-between">
+    <label className="text-xs text-white/50 uppercase tracking-wider font-semibold">
+      Description
+    </label>
+    <button
+      type="button"
+      onClick={draftWithAI}
+      disabled={drafting}
+      className="text-xs font-semibold px-3 py-1 rounded-full bg-violet-600/20 border border-violet-500/40 text-violet-300 hover:bg-violet-600/30 disabled:opacity-50 transition-all cursor-pointer"
+    >
+      {drafting ? "Drafting..." : "Draft with AI"}
+    </button>
+  </div>
+  <textarea
+    {...field("description")}
+    onChange={(e) => {
+      setForm({ ...form, description: e.target.value });
+      setAiDescription(false);
+    }}
+    rows={3}
+    maxLength={1000}
+    placeholder="Description"
+    className={inputClass}
+  />
+</div>
         {artistError && <p className="text-sm text-red-400">{artistError}</p>}
         <div className="flex gap-4">
           <button type="submit" disabled={saving} className="rounded-xl bg-violet-600 hover:bg-violet-500 px-6 py-3 text-sm font-bold cursor-pointer disabled:opacity-50">
