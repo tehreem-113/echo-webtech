@@ -1,3 +1,61 @@
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* ECHO Soft Midnight Theme */
+:root {
+  --echo-bg: #181625;
+  --echo-surface: #242135;
+  --echo-card: #302B43;
+  --echo-text: #F7F4FF;
+  --echo-muted: #C4BDD4;
+  --echo-border: #514960;
+}
+
+/* Page background */
+.echo-app,
+.echo-app main {
+  background-color: var(--echo-bg);
+  color: var(--echo-text);
+}
+
+/* Main translucent cards and panels */
+.echo-app .bg-white\/4,
+.echo-app .bg-white\/5 {
+  background-color: var(--echo-surface);
+}
+
+/* Slightly brighter nested surfaces */
+.echo-app .bg-white\/3,
+.echo-app .bg-white\/6,
+.echo-app .bg-white\/8 {
+  background-color: var(--echo-card);
+}
+
+/* Improve low-contrast secondary text */
+.echo-app .text-white\/30,
+.echo-app .text-white\/40,
+.echo-app .text-white\/50 {
+  color: var(--echo-muted);
+}
+
+/* Maintain visible card boundaries */
+.echo-app .border-white\/8,
+.echo-app .border-white\/10 {
+  border-color: var(--echo-border);
+}
+
+/* Keep existing violet focus indicators */
+.echo-app input:focus-visible,
+.echo-app select:focus-visible,
+.echo-app textarea:focus-visible {
+  outline-color: #A78BFA;
+}
+
+/* Respect the intentional dark hero and overlays */
+.echo-app header,
+.echo-app .bg-zinc-950,
+.echo-app .bg-zinc-900 {
+  /* Preserve existing component styling */
+}

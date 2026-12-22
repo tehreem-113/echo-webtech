@@ -1101,8 +1101,7 @@ export default function App() {
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:wght@300;400;500;600&display=swap');
         * { box-sizing: border-box; margin: 0; padding: 0; }
-        body { background: #080810; font-family: 'DM Sans', sans-serif; color: white; }
-        h1,h2,h3,h4,h5 { font-family: 'Syne', sans-serif; }
+        body { background: #181625; font-family: 'DM Sans', sans-serif; color: #F7F4FF; }        h1,h2,h3,h4,h5 { font-family: 'Syne', sans-serif; }
         ::-webkit-scrollbar { width: 4px; height: 4px; }
         ::-webkit-scrollbar-track { background: transparent; }
         ::-webkit-scrollbar-thumb { background: rgba(139,92,246,0.3); border-radius: 2px; }
@@ -1115,8 +1114,7 @@ export default function App() {
         .border-white\/8 { border-color: rgba(255,255,255,0.08); }
       `}</style>
 
-      <div className="min-h-screen" style={{ background: "#080810" }}>
-
+      <div className="min-h-screen echo-app" style={{ background: "#181625" }}>
         {/* ── HEADER ── */}
         <header className="fixed top-0 left-0 right-0 z-50 bg-black/80 backdrop-blur-xl border-b border-white/8">
           <div className="flex items-center justify-between px-6 h-16">
