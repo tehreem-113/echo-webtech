@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useCallback } from 'react';
 
 const BASE_URL = 'http://localhost:5000';
-const HEADERS = {
+const getHeaders = () => ({
   'Content-Type': 'application/json',
-  'x-user-role': 'manager',
-};
+  Authorization: `Bearer ${localStorage.getItem('echo_token')}`,
+});
 
 export default function AdminCatalogPanel({ onChanged }) {
   const [artists, setArtists] = useState([]);
@@ -19,7 +19,7 @@ export default function AdminCatalogPanel({ onChanged }) {
 
   const loadArtists = useCallback(async () => {
     try {
-      const res = await fetch(`${BASE_URL}/api/admin/artists`, { headers: HEADERS });
+      const res = await fetch(`${BASE_URL}/api/admin/artists`, { headers: getHeaders() });
       if (res.ok) setArtists(await res.json());
     } catch (err) {
       console.error('Failed to load artists:', err);
@@ -37,7 +37,7 @@ export default function AdminCatalogPanel({ onChanged }) {
     try {
       const res = await fetch(`${BASE_URL}/api/admin/artists`, {
         method: 'POST',
-        headers: HEADERS,
+        headers: getHeaders(),
         body: JSON.stringify(form),
       });
       if (res.ok) {
@@ -53,7 +53,7 @@ export default function AdminCatalogPanel({ onChanged }) {
   const handleDeleteArtist = async (id) => {
     const res = await fetch(`${BASE_URL}/api/admin/artists/${id}`, {
       method: 'DELETE',
-      headers: HEADERS,
+      headers: getHeaders(),
     });
     if (res.ok) {
       await loadArtists();

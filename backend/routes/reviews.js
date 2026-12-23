@@ -39,5 +39,23 @@ router.post('/', async (req, res) => {
     res.status(400).json({ error: err.message });
   }
 });
+router.get('/tour/:tourId', async (req, res) => {
+  try {
+    const { tourId } = req.params;
 
+    const reviews = await Review.find({
+      tour: tourId
+    }).sort({ createdAt: -1 });
+
+    const pulse = await AiInsight.findOne({
+      entityType: 'tour',
+      entityId: String(tourId),
+      insightType: 'review_pulse'
+    });
+
+    res.json({ reviews, pulse });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
 module.exports = router;
