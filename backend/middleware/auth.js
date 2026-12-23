@@ -26,4 +26,12 @@ const requireManager = (req, res, next) => {
   next();
 };
 
-module.exports = { requireAuth, requireManager };
+// Only fans (role "customer") can buy tickets
+const requireFan = (req, res, next) => {
+  if (!req.user || req.user.role !== 'customer') {
+    return res.status(403).json({ success: false, message: 'Admin accounts cannot book tickets. Please use a fan account.' });
+  }
+  next();
+};
+
+module.exports = { requireAuth, requireManager, requireFan };

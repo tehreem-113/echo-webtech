@@ -5,8 +5,7 @@ const router = express.Router();
 const Tour = require('../models/Tour');
 const Ticket = require('../models/Ticket');
 const Artist = require('../models/Artist');
-const { requireAuth } = require('../middleware/auth');
-
+const { requireAuth, requireFan } = require('../middleware/auth');
 // Price multipliers per section (applied to the concert's base ticketPrice)
 const SECTION_MULTIPLIER = { VIP: 2, Seated: 1.2, Standing: 1 };
 const MAX_QTY = 6;
@@ -59,7 +58,7 @@ router.get('/:tourId/concerts/:concertId', async (req, res) => {
 // User ID comes from the JWT token, never from the request body.
 // Runs in one transaction: decrements availableTickets and creates N tickets.
 // ─────────────────────────────────────────────
-router.post('/:tourId/concerts/:concertId/book', requireAuth, async (req, res) => {
+router.post('/:tourId/concerts/:concertId/book', requireAuth, requireFan, async (req, res) => {
   const { tourId, concertId } = req.params;
   const { seatCategory } = req.body;
   const quantity = Number(req.body.quantity || 1);
@@ -88,6 +87,8 @@ router.post('/:tourId/concerts/:concertId/book', requireAuth, async (req, res) =
 
       const tour = await Tour.findById(tourId).session(session);
       if (!tour) throw new Error('TOUR_NOT_FOUND');
+      if (tour.status === 'Completed')
+  throw new Error('TOUR_COMPLETED');
 
       const concert = tour.concerts.find(
         (c) => c.concertId?.toString() === concertId || c._id?.toString() === concertId
@@ -128,6 +129,7 @@ router.post('/:tourId/concerts/:concertId/book', requireAuth, async (req, res) =
 
     const errorMap = {
       TOUR_NOT_FOUND:     { status: 404, message: 'Tour not found.' },
+      TOUR_COMPLETED:   { status: 410, message: 'This tour has been completed.' },
       CONCERT_NOT_FOUND:  { status: 404, message: 'Concert not found within this tour.' },
       CONCERT_CANCELLED:  { status: 410, message: 'This concert has been cancelled.' },
       NOT_ENOUGH_TICKETS: { status: 409, message: 'Not enough tickets left for this concert.' }

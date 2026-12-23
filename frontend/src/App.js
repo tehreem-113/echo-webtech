@@ -343,7 +343,7 @@ const HomeTab = ({ tours, toursLoading, setActiveTab, userRole }) => {
 
 // ─── TAB 2: TICKET OFFICE ────────────────────────────────────────────────────
 
-const TicketOfficeTab = ({ tours, toursLoading, showToast, setBookingModal, initialSearch = "" }) => {
+const TicketOfficeTab = ({ tours, toursLoading, showToast, setBookingModal, userRole, initialSearch = "" }) => {  const isAdmin = userRole === "manager";
   const [search, setSearch] = useState(initialSearch);
 
   const filtered = useMemo(() =>
@@ -403,6 +403,9 @@ const TicketOfficeTab = ({ tours, toursLoading, showToast, setBookingModal, init
                   const capacity = c.venue?.capacity || 1;
                   const pct = Math.max(0, Math.min(100, (c.availableTickets / capacity) * 100));
                   const soldOut = c.availableTickets === 0 || c.status === "Sold Out";
+                  const completed = tour.status === "Completed";
+                  const cancelled = c.status === "Cancelled";
+                  const blocked = soldOut || isAdmin || completed || cancelled;
 
                   return (
                     <div key={i} className="bg-white/4 rounded-2xl p-4 border border-white/8">
@@ -431,16 +434,20 @@ const TicketOfficeTab = ({ tours, toursLoading, showToast, setBookingModal, init
                       </div>
 
                       <button
-                        disabled={soldOut}
-                        onClick={() => !soldOut && setBookingModal({ tour, concert: c })}
-                        className={`w-full py-2 rounded-full text-xs font-bold transition-all duration-200 cursor-pointer ${
-                          soldOut
-                            ? "bg-white/5 text-red-400 border border-red-500/20 cursor-not-allowed"
-                            : "bg-violet-600 hover:bg-violet-500 text-white hover:scale-[1.02] hover:shadow-lg hover:shadow-violet-500/30"
-                        }`}
-                      >
-                        {soldOut ? "Sold Out" : "Book Now"}
-                      </button>
+  disabled={blocked}
+  onClick={() => !blocked && setBookingModal({ tour, concert: c })}
+  className={`w-full py-2 rounded-full text-xs font-bold transition-all duration-200 ${
+    blocked
+      ? "bg-white/5 text-white/40 border border-white/10 cursor-not-allowed"
+      : "bg-violet-600 hover:bg-violet-500 text-white cursor-pointer hover:scale-[1.02] hover:shadow-lg hover:shadow-violet-500/30"
+  }`}
+>
+  {completed ? "Tour Completed" :
+   cancelled ? "Cancelled" :
+   soldOut ? "Sold Out" :
+   isAdmin ? "Admin — Booking Unavailable" :
+   "Book Now"}
+</button>
                     </div>
                   );
                 })}
